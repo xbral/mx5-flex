@@ -135,6 +135,8 @@ def run_install(cmd, bdir, env, paths, on_reuse, t0, flow="install"):
             said.append(ev.get("text", ""))
             if ev["kind"] == "path" and paths:
                 ans = paths.pop(0)
+            elif ev["kind"] == "word" and "Standard install" in ev["accept"]:
+                ans = "Standard install"        # first Upgrade step: standard firmware
             elif ev["kind"] == "word" and ev["accept"] == ["yes", "no"]:
                 ans = "yes"                      # "Did HeadRush's updater finish ...?"
             elif ev["kind"] == "word" and "skip" in ev["accept"]:
