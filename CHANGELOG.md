@@ -4,6 +4,10 @@ Unofficial. Tested on one HeadRush MX5. Nothing is flashed, pushed or published 
 the toolkit — you do those steps yourself.
 
 ## Unreleased
+- **Redesigned desktop app interface.** The home screen and the installer session screens now use
+  a refined dark studio look: ambient backdrop, glass preference deck, hierarchical Upgrade/Revert
+  cards, status chips, inline icons, clearer progress/console panels and motion with reduced-motion
+  support. All wording and flows stay the same.
 - **Linux desktop app packages and Remote Editor over USB in the app.** The desktop installer now
   builds `.deb`, `.rpm` and `.AppImage` packages for Linux x86_64. The `.deb` and `.rpm` install and
   reload a udev rule for the MX5's USB fastboot interface, so the app reaches the MX5 through its
