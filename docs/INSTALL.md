@@ -164,11 +164,11 @@ Open MX5-flex and click **Upgrade**.
 
 <img src="images/app-01-start.png" alt="Start screen" width="700">
 
-On the start screen you can also turn on **Remote Editor over USB** (experimental, off by
-default): choose **USB network** to open Flex's Remote Editor in a browser over the USB cable, or
-**USB network + internet** to also reach HeadRush Cloud and TONE3000 through your computer. It is
-the same option as `--usb-net` / `--usb-internet` in the command-line tool; the computer setup and
-what has been tried so far are in [USB-NETWORK.md](USB-NETWORK.md).
+The first step of **Upgrade** asks how to install: **Standard install** (Flex Prime only),
+**USB network** (also adds a network over the USB cable for Flex's Remote Editor — experimental),
+or **USB network + internet** (also reaches HeadRush Cloud and TONE3000 through your computer —
+experimental). It is the same option as `--usb-net` / `--usb-internet` in the command-line tool;
+the computer setup and what has been tried so far are in [USB-NETWORK.md](USB-NETWORK.md).
 
 ### Before you start: run HeadRush's own updater
 
@@ -200,7 +200,7 @@ The install keeps your rigs, presets and other files. Still, we recommend a copy
 - Click **Backup** and follow the steps: open **USB Transfer** on the MX5, and the app copies
   everything on the HeadRush drive to a folder on your computer. Then eject the drive, tap
   **Sync** on the MX5, and click **synced**. On the start screen you can choose where the backup
-  goes.
+  goes (**Change…** in the Backup destination panel).
 - Or click **Skip** if you already have a copy.
 
 <img src="images/app-04-backup.png" alt="Back up now, or skip?" width="700">
@@ -289,8 +289,8 @@ To install Flex Prime again later, click **Upgrade**.
 The hardware test checks your MX5 without installing Flex Prime for good. Use it if Flex Prime
 didn't start on your MX5, or if you'd like to check your MX5 first. It takes about 10 minutes.
 
-Open MX5-flex and click **Install the hardware test** (the link below the two buttons). Put the
-MX5 in update mode as for an install, and confirm with the word **TEST**.
+Open MX5-flex, click **HeadRush MX5 Utility** at the top left and choose **Install the hardware
+test**. Put the MX5 in update mode as for an install, and confirm with the word **TEST**.
 
 > Install Hardware Test: this temporarily replaces your MX5's firmware with a test system.
 > For about 10 minutes your MX5 can't be used as a pedal and stays on its loading screen;

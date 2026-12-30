@@ -13,13 +13,11 @@ const el = {
   steps: $("steps"), meter: document.querySelector(".meter"), fill: $("bar-fill"),
   activity: $("activity"), elapsed: $("elapsed"), console: $("console"), prompt: $("prompt"),
   result: $("result"), resultTitle: $("result-title"), showLog: $("show-log"), backHome: $("back-home"),
-  backupLabel: $("backup-dir-label"), chooseBackup: $("choose-backup"), usbNet: $("usb-net"),
+  backupLabel: $("backup-dir-label"), chooseBackup: $("choose-backup"),
 };
 
 let st;                                            // per-run state
 let backupDir = localStorage.getItem("backupDir") || "";
-let usbNet = localStorage.getItem("usbNet") || "";  // "", "usb-net" or "usb-internet"
-if (!["", "usb-net", "usb-internet"].includes(usbNet)) usbNet = "";
 
 function reset(flow) {
   st = { flow, logPath: "", steps: [], total: 0, current: 0, pending: new Map(), prompt: null,
@@ -37,7 +35,7 @@ function reset(flow) {
 
 // ------------------------------------------------------------------ engine bridge
 const bridge = T ? {
-  start: (flow) => T.core.invoke("start_flow", { flow, backupDir: backupDir || null, usbNet: usbNet || null }),
+  start: (flow) => T.core.invoke("start_flow", { flow, backupDir: backupDir || null }),
   answer: (id, answer) => T.core.invoke("answer", { id, answer }),
   stop: (atPrompt) => T.core.invoke("stop", { atPrompt }),
   pickFile: () => T.dialog.open({ multiple: false, directory: false,
@@ -195,11 +193,21 @@ function onPrompt(p) {
   q.className = "q";
   q.textContent = p.text.trim().replace(/:$/, "");
   el.prompt.className = "prompt";
-  el.prompt.replaceChildren(q);
+  if (p.kind === "path") {
+    const icon = document.createElement("span");
+    icon.className = "drop-icon";
+    icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 15v4h16v-4"/></svg>';
+    el.prompt.replaceChildren(icon, q);
+  } else {
+    el.prompt.replaceChildren(q);
+  }
   if (p.kind === "word") {
     const box = document.createElement("div");
     box.className = "choices";
-    for (const w of p.accept) box.append(button(w, "choice", () => answer(w)));
+    for (const w of p.accept) {
+      const label = w === w.toLowerCase() && !w.includes(" ") ? w[0].toUpperCase() + w.slice(1) : w;
+      box.append(button(label, "choice", () => answer(w)));
+    }
     el.prompt.append(box);
   } else if (p.kind === "path") {
     el.prompt.classList.add("path");
@@ -257,24 +265,38 @@ function onExit(code) {
 // keep the newest line in view when a panel appears and the status window shrinks
 function stick() { requestAnimationFrame(() => { el.console.scrollTop = el.console.scrollHeight; }); }
 
+// ------------------------------------------------------------------ window chrome and tools
+if (T && T.window) {
+  const appWin = T.window.getCurrentWindow();
+  $("win-min").addEventListener("click", () => appWin.minimize());
+  $("win-max").addEventListener("click", () => appWin.toggleMaximize());
+  $("win-close").addEventListener("click", () => appWin.close());
+  document.querySelector(".titlebar").addEventListener("dblclick", (e) => {
+    if (!e.target.closest("button")) appWin.toggleMaximize();
+  });
+}
+const toolsToggle = $("tools-toggle"), toolsMenu = $("tools-menu");
+toolsToggle.addEventListener("click", (e) => {
+  e.stopPropagation();
+  toolsMenu.hidden = !toolsMenu.hidden;
+});
+document.addEventListener("click", (e) => {
+  if (!toolsMenu.hidden && !toolsMenu.contains(e.target) && e.target !== toolsToggle) toolsMenu.hidden = true;
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") toolsMenu.hidden = true; });
+
 // ------------------------------------------------------------------ buttons
 function showBackupDir() { el.backupLabel.textContent = backupDir || "your home folder"; }
 showBackupDir();
-
-function showUsbNet() { el.usbNet.value = usbNet; }
-showUsbNet();
-el.usbNet.addEventListener("change", () => {
-  usbNet = el.usbNet.value;
-  localStorage.setItem("usbNet", usbNet);
-});
 
 el.chooseBackup.addEventListener("click", async () => {
   const dir = await bridge.pickFolder();
   if (dir) { backupDir = dir; localStorage.setItem("backupDir", dir); showBackupDir(); }
 });
 
-for (const card of document.querySelectorAll("[data-flow]")) {      // the cards (Upgrade, Revert, Check) and the USB test
+for (const card of document.querySelectorAll("[data-flow]")) {      // the cards (Upgrade, Revert) and the utility tools
   card.addEventListener("click", async () => {
+    toolsMenu.hidden = true;
     reset(card.dataset.flow);
     el.home.hidden = true; el.run.hidden = false;
     try { await bridge.start(card.dataset.flow); }
@@ -313,7 +335,8 @@ function demoBridge() {
       const ev = JSON.parse(line);
       handle(ev);
       if (ev.event === "prompt") {
-        if (ev.id <= auto) answer(answers[ev.kind] ?? (ev.accept.includes("yes") ? "yes" : ev.accept[ev.accept.length - 1]));
+        if (ev.id <= auto) answer(answers[ev.kind] ?? (ev.accept.includes("yes") ? "yes"
+          : ev.accept.includes("Standard install") ? "Standard install" : ev.accept[ev.accept.length - 1]));
         await new Promise((r) => { waiting = r; if (ev.id <= auto) r(); });
       } else {
         const slow = ev.event === "say" && /\.\.\.$/.test(ev.text);      // linger on "Building ..."

@@ -1833,32 +1833,32 @@ def test_screen_copy_is_plain_and_says_what_to_click():
         ok(jargon not in intro, f"the intro has no jargon: {jargon}")
     ok(A.APP_FLOW_BUTTON["diagnose"] == "Install Hardware Test", "the button's name is the one the engine uses in its messages")
     html = open(os.path.join(ROOT, "desktop", "ui", "index.html"), encoding="utf-8").read()
-    # the start screen: two cards (Upgrade, Revert); the hardware test is a text link below the downloads line
-    cards = html[html.index('<div class="cards">'):html.index('<p class="needs">')]
+    # the start screen: two cards (Upgrade, Revert); hardware test and USB test live in the title bar's tools menu
+    cards = html[html.index('<section class="action-grid"'):html.index('<section class="preferences')]
     ok(re.findall(r'<button class="card[^"]*" data-flow="([a-z-]+)"', html) == ["install", "restore"] and re.findall(r'data-flow="([a-z-]+)"', cards) == ["install", "restore"],
        "Upgrade and Revert are the two cards, and there is no third")
     ok("Install Hardware Test" not in html and "Temporarily replaces" not in html, "the third card and its words are gone")
     css = open(os.path.join(ROOT, "desktop", "ui", "style.css"), encoding="utf-8").read()
-    ok(".cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; width: min(700px, 100%); }" in css, "the cards are a two-column grid again")
+    ok(".action-grid { display: grid; grid-template-columns: 1.02fr .98fr;" in css, "the cards are a two-column grid")
     flat = " ".join(html.split())
-    link = ('<p class="fineprint">Hangs on the logo, or want to check your MX5 first? <button class="link" data-flow="diagnose">Install the hardware test</button>: '
-            'about 10 minutes, then go back to the original firmware or install Flex Prime.</p>')
-    ok(link in flat, "the hardware test is a text link with JP's sentence, styled like the USB test line")
-    ok(flat.index('<p class="needs">') < flat.index(link) < flat.index('<div class="backup-row">') < flat.index('data-flow="usb-test"'),
-       "it sits right below the downloads line")
-    ok(len(re.findall(r'data-flow="diagnose"', html)) == 1 and len(re.findall(r'<p class="fineprint">', html)) == 2 and "writes nothing" in flat[flat.index('data-flow="usb-test"'):],
-       "one link to it, next to the USB test line's own")
-    ok('<p class="risk">Unofficial, and at your own risk. Nothing on your MX5 changes until you confirm.</p>' in html and "FLASH" not in html and "TEST for" not in html,
+    ok('id="tools-toggle"' in html and "HeadRush MX5 Utility" in flat and 'id="tools-menu"' in html,
+       "the title bar has the HeadRush MX5 Utility tools menu")
+    ok(len(re.findall(r'data-flow="diagnose"', html)) == 1 and len(re.findall(r'data-flow="usb-test"', html)) == 1
+       and "Install the hardware test" in flat and "Run the USB test" in flat and "Hangs on the logo" in flat and "About 10 minutes" in flat,
+       "the menu holds the hardware test and USB test entries in the same wording")
+    ok(flat.index('class="pref backup-row"') < flat.index('<p class="needs">') < flat.index('<p class="risk">'),
+       "the approved home order: cards, backup destination, downloads line, risk pill")
+    ok("Unofficial, and at your own risk. Nothing on your MX5 changes until you confirm." in flat and "FLASH" not in html and "TEST for" not in html,
        "the footer names no word to type")
     # the full notice and the word TEST stay on the hardware test's own screen
     ok(D.TEST_WORD == "TEST" and " ".join("\n".join(D.HARDWARE_TEST_NOTICE).split()) == NOTICE and intro.startswith("\n".join(D.HARDWARE_TEST_NOTICE))
        and "until you type TEST." in intro, "the notice and the TEST confirmation are unchanged on its own screen")
-    for doc, words in (("README.md", "the link **Install the hardware test** on the start screen, below Upgrade and Revert"),
-                       (os.path.join("desktop", "README.md"), "is a text link on the start screen, below the two cards (Upgrade and Revert)"),
-                       ("CHANGELOG.md", "is a text link on the app's start screen, below the two cards Upgrade and Revert")):
+    for doc, words in (("README.md", "open the **HeadRush MX5 Utility** menu (top left) and choose **Install the hardware test**"),
+                       (os.path.join("docs", "INSTALL.md"), "click **HeadRush MX5 Utility** at the top left and choose **Install the hardware\ntest**"),
+                       (os.path.join("desktop", "README.md"), "live in the **HeadRush MX5 Utility** menu in the title bar"),
+                       ("CHANGELOG.md", "**HeadRush MX5 Utility** tools menu")):
         t = " ".join(open(os.path.join(ROOT, doc), encoding="utf-8").read().split())
-        ok(words in t and "next to Upgrade and Revert" not in t and "start screen with Upgrade and Revert" not in t and "TEST for the hardware test" not in t,
-           f"{doc} describes the link, not a card")
+        ok(" ".join(words.split()) in t, f"{doc} describes the tools menu")
     for src in ("hrpatch/diagnose.py", "hrpatch/app.py", "desktop/ui/index.html", "desktop/ui/app.js", "README.md", "desktop/README.md", "docs/INSTALL.md"):
         ok("Check my MX5 first" not in open(os.path.join(ROOT, *src.split("/")), encoding="utf-8").read(), f"the old name is gone from {src}")
     ok("command-line tool" not in html, "and no longer sends people to the command line for it")

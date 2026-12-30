@@ -656,16 +656,23 @@ def _get_installer(ui, want, prompt):
         return path, ident
 
 
+def _updater_prompt(ui, name):
+    """The prompt for one HeadRush updater: clear about WHICH file is wanted, and saying how to
+    pick it on the screen being used."""
+    return ui.t(f"  Drag in the {name} and press Enter: ",
+                f"  Drag in the {name}, or choose it: ")
+
+
 def _get_both_installers(ui):
-    """Step 1: get the Flex and MX5 installers in EITHER order. The user drags in whichever updater
-    they have; we recognise it by content, keep it, and ask only for the other. Identified by
-    content so a swapped pair (or the same file twice) is handled cleanly."""
+    """Step 1: get the Flex and MX5 installers in EITHER order. The prompt starts with the MX5 2.7
+    Firmware Updater because that is the first one the guide asks for; the user can still drag in
+    either updater first, we recognise it by content, keep it, and ask only for the other.
+    Identified by content so a swapped pair (or the same file twice) is handled cleanly."""
     paths = {}  # want -> abspath
     idents = {}
-    # First file: accept either product.
+    # First file: ask for the MX5 2.7 updater by name (either product is accepted if dragged in).
     while "flex" not in paths and "mx5" not in paths:
-        path = ui.ask_path(ui.t("  Drag in either updater and press Enter: ",
-                                 "  Drag in either updater, or choose it: "), "installer")
+        path = ui.ask_path(_updater_prompt(ui, "MX5 2.7 Firmware Updater"), "installer")
         ident = _identify_file(ui, path)
         if ident is None:
             continue
@@ -682,8 +689,9 @@ def _get_both_installers(ui):
     # Second file: ask only for the one we still need.
     need = "mx5" if "flex" in paths else "flex"
     have_label = "MX5 2.7" if "mx5" in paths else "Flex Prime 5.2.0"
-    want_prompt = ("  Now drag in the MX5 2.7 updater" if need == "mx5"
-                   else "  Now drag in the Flex Prime 5.2.0 updater") + ui.t(" and press Enter: ", ", or choose it: ")
+    need_name = ("MX5 2.7 Firmware Updater" if need == "mx5"
+                 else "Flex Prime 5.2.0 Firmware Updater")
+    want_prompt = _updater_prompt(ui, need_name)
     while True:
         path = ui.ask_path(want_prompt, "installer")
         if os.path.abspath(path) == next(iter(paths.values())):
@@ -935,8 +943,8 @@ def _flash_with_timer(ui, img, ref_sha, exp_size, logger, *, flow="install"):
                 "the firmware could not be sent to your MX5 over USB.", device_written=False,
                 next_steps=_usb_failed_next(ui, ui.t(
                     f"Then run this again: {resume_cmd}",
-                    f"Then choose {APP_FLOW_BUTTON.get(flow, 'Upgrade')} again. The USB test on the start "
-                    "screen checks a port or hub in about a minute.")))
+                    f"Then choose {APP_FLOW_BUTTON.get(flow, 'Upgrade')} again. The USB test in the "
+                    "HeadRush MX5 Utility menu checks a port or hub in about a minute.")))
         if _flash_sent(tr):
             # the `flash` command WAS sent, so the firmware may be half-written. NEVER say
             # "unchanged" from here (item 2).
@@ -1074,30 +1082,68 @@ USB_INTERNET_NOTICE_APP = (
 )
 
 
+def _choose_install_mode(ui, args):
+    """In the desktop app, the first Upgrade step asks how to install. The command line keeps the
+    --usb-net / --usb-internet flags and needs no extra question. Returns False, True or
+    stage1.USB_INTERNET."""
+    from . import stage1 as S1
+    choices = [("Standard install", False), ("USB network", True),
+               ("USB network + internet", S1.USB_INTERNET)]
+    forced = None
+    if "--usb-internet" in args:
+        forced = S1.USB_INTERNET
+    elif "--usb-net" in args:
+        forced = True
+    if not ui.in_app:
+        return False if forced is None else forced
+    ui.say(ui.bold("1 of 5 - Install type"))
+    if forced is not None:
+        label = next(name for name, value in choices if value == forced)
+        ui.say(f"  Install type: {label}.")
+        ui.say("")
+        usb_net = forced
+    else:
+        ui.say("  Choose how Flex Prime will be installed on your MX5. You can change")
+        ui.say("  this later by running Upgrade again.")
+        ui.say("")
+        ui.say("  Standard install — Flex Prime only.")
+        ui.say("  USB network — also adds a network over the USB cable for the Remote")
+        ui.say("  Editor (experimental).")
+        ui.say("  USB network + internet — also reaches HeadRush Cloud and TONE3000")
+        ui.say("  through your computer (experimental).")
+        ui.say("")
+        ans = ui.ask_word("  How do you want to install Flex Prime? ", [name for name, _ in choices])
+        usb_net = dict(choices)[ans]
+    if usb_net:
+        lines = USB_INTERNET_NOTICE_APP if usb_net == S1.USB_INTERNET else USB_NET_NOTICE_APP
+        for line in lines:
+            ui.say("  " + ui.linked(line))
+        ui.say("")
+    return usb_net
+
+
 def install(args):
     ui, logger = _start("install", args)
     try:
         _intro(ui, "Install Flex Prime on your HeadRush MX5", ui.t(INSTALL_INTRO, APP_INSTALL_INTRO))
         from . import stage1 as S1
-        usb_net = S1.USB_INTERNET if "--usb-internet" in args else "--usb-net" in args
-        if usb_net:
-            if ui.in_app:
-                lines = USB_INTERNET_NOTICE_APP if usb_net == S1.USB_INTERNET else USB_NET_NOTICE_APP
-            else:
-                lines = USB_INTERNET_NOTICE if usb_net == S1.USB_INTERNET else USB_NET_NOTICE
-            for line in lines:
-                ui.say("  " + ui.linked(line))
+        usb_net = _choose_install_mode(ui, args)
+        if usb_net and not ui.in_app:
+            for line in USB_INTERNET_NOTICE if usb_net == S1.USB_INTERNET else USB_NET_NOTICE:
+                ui.say("  " + line)
             ui.say("")
 
         if not _confirm_headrush_updater_ran(ui):
             return 1
 
-        ui.say(ui.bold("1 of 4 - Your HeadRush updaters"))
+        offset = 1 if ui.in_app else 0
+        total = 5 if ui.in_app else 4
+        ui.say(ui.bold(f"{1 + offset} of {total} - Your HeadRush updaters"))
         _ensure_tools(ui)
         flex, mx5 = _get_both_installers(ui)
 
         ui.say("")
-        ui.say(ui.bold("2 of 4 - Back up your sounds"))
+        ui.say(ui.bold(f"{2 + offset} of {total} - Back up your sounds"))
         ui.say("  We recommend saving a copy of your rigs, presets and other")
         ui.say("  files before you install. This tool can copy them for you.")
         ui.say("")
@@ -1107,7 +1153,7 @@ def install(args):
             BK.back_up(ui, dest_parent=_backup_dir(args))
 
         ui.say("")
-        ui.say(ui.bold("3 of 4 - Building your firmware"))
+        ui.say(ui.bold(f"{3 + offset} of {total} - Building your firmware"))
         ui.say("  This takes a few minutes. You don't need to do anything.")
         build_dir = _build_dir(args)
         _check_free_space(ui, build_dir)
@@ -1115,7 +1161,7 @@ def install(args):
                                                       **({"usb_net": usb_net} if usb_net else {}))
 
         ui.say("")
-        ui.say(ui.bold("4 of 4 - Install"))
+        ui.say(ui.bold(f"{4 + offset} of {total} - Install"))
         ui.say("  1. Unplug USB and turn the MX5 off.")
         ui.say("  2. Hold footswitches 1 and 2 while you turn it back on, until you")
         ui.say("     see the update screen.")
@@ -1165,8 +1211,7 @@ def restore(args):
 
         ui.say(ui.bold("1 of 2 - Your MX5 updater"))
         _ensure_tools(ui)                 # restore needs the same tools as install (item 3)
-        mx5, _ = _get_installer(ui, "mx5", ui.t("  Drag in the MX5 2.7 updater and press Enter: ",
-                                              "  Drag in the MX5 2.7 updater, or choose it: "))
+        mx5, _ = _get_installer(ui, "mx5", _updater_prompt(ui, "MX5 2.7 Firmware Updater"))
 
         ui.say("")
         ui.say(ui.bold("2 of 2 - Restore"))

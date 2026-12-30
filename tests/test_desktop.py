@@ -508,7 +508,13 @@ def test_flash_gates_through_libusb_with_a_simulated_mx5():
 
 def _run_app_flow(fn, args, answers):
     """Run app.install / app.restore the way the desktop app does (--json): answers go in as JSON
-    lines, events come back. Each prompt is answered in order. Returns (exit code, events)."""
+    lines, events come back. Each prompt is answered in order. Returns (exit code, events). An
+    install in the app starts with the install-type prompt; unless a test supplies that first
+    answer itself, choose the standard install."""
+    answers = list(answers)
+    if fn is A.install and not any(x in args for x in ("--usb-net", "--usb-internet")) \
+       and (not answers or answers[0] not in HART_INSTALL_TYPES):
+        answers = ["Standard install"] + answers
     out = io.StringIO()
     sys.stdin = io.StringIO("".join(json.dumps({"id": i + 1, "answer": a}) + "\n" for i, a in enumerate(answers)))
     sys.stdout = out
@@ -517,6 +523,9 @@ def _run_app_flow(fn, args, answers):
     finally:
         sys.stdout = sys.__stdout__
     return rc, [json.loads(l) for l in out.getvalue().splitlines() if l.strip()]
+
+HART_INSTALL_TYPES = ("Standard install", "USB network", "USB network + internet")
+
 
 def _tree(folder):
     """Every file and folder under `folder`, as sorted relative paths with / separators."""
@@ -558,6 +567,8 @@ def test_install_and_restore_leave_nothing_behind():
             def run(flow, bdir, answers, in_app):
                 dev = FakeMX5(); _FakeUsb.plugged = [dev]
                 if in_app:
+                    if flow is A.install and (not answers or answers[0] not in HART_INSTALL_TYPES):
+                        answers = ["Standard install"] + list(answers)
                     rc, ev = _run_app_flow(flow, ["--build-dir", bdir], answers)
                     text = "\n".join(e.get("text", "") for e in ev)
                 else:
@@ -798,8 +809,8 @@ def test_links_are_only_headrush_downloads_page_and_the_sounds_guide():
     # the start screen: the same downloads address, and exactly what to download
     home = open(os.path.join(root, "desktop", "ui", "index.html"), encoding="utf-8").read()
     home_urls = sorted(re.findall(r'data-url="([^"]+)"', home))
-    ok(home_urls == sorted([A.LINKS["headrushfx.com/downloads"], A.LINKS["USB network guide"]]),
-       f"start screen links only to the downloads page and the USB network guide: {home_urls}")
+    ok(home_urls == [A.LINKS["headrushfx.com/downloads"]],
+       f"start screen links only to the downloads page: {home_urls}")
     ok("<b>Flex Prime 5.2.0 Firmware Updater</b>" in home and "<b>MX5 2.7 Firmware Updater</b>" in home and "(Mac or Windows)" in home,
        "start screen names exactly what to download")
     js = open(os.path.join(root, "desktop", "ui", "app.js"), encoding="utf-8").read()
@@ -1106,20 +1117,48 @@ def test_linux_packages_carry_the_udev_rule_for_the_mx5_fastboot_interface():
        "the Linux CI runner installs the Tauri and AppImage build dependencies")
 
 
-def test_usb_net_option_is_in_the_desktop_app():
-    """The start screen has Off / USB network / USB network + internet, the window passes the
-    choice to the shell, and the shell adds the same flags the command line uses (install only)."""
+def test_updater_prompts_name_the_file_and_how_to_choose_it():
+    """The app's drag/choose-file prompt names the exact updater (starting with the MX5 2.7
+    Firmware Updater), and the terminal keeps its own 'and press Enter' wording."""
+    ui, _out = _ui([])
+    ok(A._updater_prompt(ui, "MX5 2.7 Firmware Updater") == "  Drag in the MX5 2.7 Firmware Updater, or choose it: ",
+       "the app asks for the MX5 2.7 Firmware Updater by name and offers choosing it")
+    ok(A._updater_prompt(ui, "Flex Prime 5.2.0 Firmware Updater") ==
+       "  Drag in the Flex Prime 5.2.0 Firmware Updater, or choose it: ", "and names the other updater too")
+    tui = A.UI()
+    ok(A._updater_prompt(tui, "MX5 2.7 Firmware Updater") ==
+       "  Drag in the MX5 2.7 Firmware Updater and press Enter: ", "the terminal wording is unchanged in style")
+
+
+def test_install_type_is_the_first_step_in_the_upgrade_flow():
+    """The install type is chosen at the start of Upgrade, not on the home screen: the engine asks
+    first (1 of 5 - Install type), and the window simply shows the choices it receives."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     html = open(os.path.join(root, "desktop", "ui", "index.html"), encoding="utf-8").read()
     js = open(os.path.join(root, "desktop", "ui", "app.js"), encoding="utf-8").read()
     rs = open(os.path.join(root, "desktop", "src-tauri", "src", "lib.rs"), encoding="utf-8").read()
-    ok('id="usb-net"' in html and 'value=""' in html and 'value="usb-net"' in html and 'value="usb-internet"' in html,
-       "start screen offers off, USB network and USB network + internet")
-    ok('usbNet: usbNet || null' in js and 'localStorage.getItem("usbNet")' in js and 'localStorage.setItem("usbNet"' in js,
-       "the window remembers and sends the USB network choice")
-    ok('usb_net: Option<String>' in rs and '"usb-net" => Some("--usb-net")' in rs
-       and '"usb-internet" => Some("--usb-internet")' in rs and 'if flow == "install"' in rs,
-       "the shell adds the flag to an install run and rejects unknown choices")
+    ok('id="usb-net"' not in html and 'usbNet' not in js and 'usb_net' not in rs,
+       "the choice is no longer a home-screen combo box or a shell argument")
+    ok("_choose_install_mode" in open(os.path.join(root, "hrpatch", "app.py"), encoding="utf-8").read(),
+       "the engine owns the first step")
+    ok('1 of 5 - Install type' in open(os.path.join(root, "hrpatch", "app.py"), encoding="utf-8").read(),
+       "it is step 1 of 5")
+    # run the real app flow up to the first prompt: it is the install-type question with three choices
+    work = _scratch("hrtmp-")
+    saved_in, sys.stdin = sys.stdin, io.StringIO("")
+    sys.stdout = out = io.StringIO()
+    try:
+        rc = A.install(["--json", "--build-dir", work])
+    finally:
+        sys.stdin, sys.stdout = saved_in, sys.__stdout__
+    ev = _events(out)
+    prompts = [e for e in ev if e["event"] == "prompt"]
+    ok(rc == 1 and prompts and prompts[0]["kind"] == "word"
+       and prompts[0]["accept"] == list(HART_INSTALL_TYPES),
+       f"first prompt offers the three install types: {prompts[:1]}")
+    text = "\n".join(e.get("text", "") for e in ev)
+    ok("1 of 5 - Install type" in text and "Standard install" in text and "USB network + internet" in text,
+       "the first step is visible before anything else is asked")
 
 
 def test_bundled_7zip_is_preferred():
