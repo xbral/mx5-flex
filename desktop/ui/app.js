@@ -13,11 +13,13 @@ const el = {
   steps: $("steps"), meter: document.querySelector(".meter"), fill: $("bar-fill"),
   activity: $("activity"), elapsed: $("elapsed"), console: $("console"), prompt: $("prompt"),
   result: $("result"), resultTitle: $("result-title"), showLog: $("show-log"), backHome: $("back-home"),
-  backupLabel: $("backup-dir-label"), chooseBackup: $("choose-backup"),
+  backupLabel: $("backup-dir-label"), chooseBackup: $("choose-backup"), usbNet: $("usb-net"),
 };
 
 let st;                                            // per-run state
 let backupDir = localStorage.getItem("backupDir") || "";
+let usbNet = localStorage.getItem("usbNet") || "";  // "", "usb-net" or "usb-internet"
+if (!["", "usb-net", "usb-internet"].includes(usbNet)) usbNet = "";
 
 function reset(flow) {
   st = { flow, logPath: "", steps: [], total: 0, current: 0, pending: new Map(), prompt: null,
@@ -35,7 +37,7 @@ function reset(flow) {
 
 // ------------------------------------------------------------------ engine bridge
 const bridge = T ? {
-  start: (flow) => T.core.invoke("start_flow", { flow, backupDir: backupDir || null }),
+  start: (flow) => T.core.invoke("start_flow", { flow, backupDir: backupDir || null, usbNet: usbNet || null }),
   answer: (id, answer) => T.core.invoke("answer", { id, answer }),
   stop: (atPrompt) => T.core.invoke("stop", { atPrompt }),
   pickFile: () => T.dialog.open({ multiple: false, directory: false,
@@ -258,6 +260,13 @@ function stick() { requestAnimationFrame(() => { el.console.scrollTop = el.conso
 // ------------------------------------------------------------------ buttons
 function showBackupDir() { el.backupLabel.textContent = backupDir || "your home folder"; }
 showBackupDir();
+
+function showUsbNet() { el.usbNet.value = usbNet; }
+showUsbNet();
+el.usbNet.addEventListener("change", () => {
+  usbNet = el.usbNet.value;
+  localStorage.setItem("usbNet", usbNet);
+});
 
 el.chooseBackup.addEventListener("click", async () => {
   const dir = await bridge.pickFolder();

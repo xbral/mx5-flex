@@ -1,0 +1,10 @@
+# MX5-flex: HeadRush MX5 in firmware-update (fastboot) mode.
+#
+# The MX5's fastboot interface uses USB interface class ff/42/03. The app talks to
+# the pedal through its bundled libusb, so a normal user must be allowed to open
+# that USB device; otherwise libusb returns LIBUSB_ERROR_ACCESS. No fastboot
+# program or root shell is needed.
+#
+# ID_USB_INTERFACES is filled by udev's usb_id builtin from the device's interfaces.
+ENV{ID_USB_INTERFACES}=="", IMPORT{builtin}="usb_id"
+SUBSYSTEM=="usb", ENV{ID_USB_INTERFACES}=="*:ff4203:*", TAG+="uaccess", MODE="0666"

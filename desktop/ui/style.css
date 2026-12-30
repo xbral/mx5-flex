@@ -36,6 +36,14 @@ button:disabled { cursor: default; }
 .card.primary .led, .card:hover:not(:disabled) .led { background: var(--red); box-shadow: 0 0 10px var(--red); }
 .backup-row { color: var(--dim); font-size: 13px; display: flex; gap: 10px; align-items: center; }
 .backup-row b { color: var(--text); font-weight: 500; }
+.option-row { color: var(--dim); font-size: 13px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.option-row b { color: var(--text); font-weight: 500; }
+.option-row em { font-style: normal; color: var(--amber); }
+.option-row select {
+  font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: 8px; padding: 5px 9px; outline: none;
+}
+.option-row select:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(232, 32, 42, .25); }
 .link { color: var(--red); text-decoration: underline; text-underline-offset: 3px; }
 a.link { cursor: pointer; }
 .needs { color: var(--dim); font-size: 13px; line-height: 1.5; max-width: 560px; text-align: center; margin: 0; }

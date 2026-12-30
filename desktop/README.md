@@ -1,12 +1,20 @@
 # MX5-flex desktop app (work in progress)
 
-A small Mac and Windows app in front of the existing engine. **Status: not released; one
-install on one real MX5 so far (see below).** The command-line tool (`./mx5-flex`) is unchanged and remains the proven path.
+A small Mac, Windows and Linux (x86_64) app in front of the existing engine. **Status: built and
+packaged by CI; one install on one real MX5 through the app so far (see below).** The command-line
+tool (`./mx5-flex`) is unchanged and remains the proven path.
 
 ## Read this first
 
-- **The app talks to the MX5 through libusb by default, on every platform** (macOS and Windows
-  alike). It does not use Google's `fastboot` program unless you set `MX5FLEX_FASTBOOT=exe`.
+- **The app talks to the MX5 through libusb by default, on every platform** (macOS, Windows and
+  Linux alike). It does not use Google's `fastboot` program unless you set `MX5FLEX_FASTBOOT=exe`.
+  On Linux, the `.deb`/`.rpm` packages install the udev rule (`src-tauri/linux/70-mx5-flex.rules`)
+  that lets the bundled libusb open the MX5 in fastboot mode without root or a fastboot program;
+  the AppImage ships the same rule at `/usr/share/mx5-flex/70-mx5-flex.rules` for a manual install
+  (see `docs/INSTALL.md`).
+- **The start screen has Remote Editor over USB** (Off / USB network / USB network + internet):
+  it passes `--usb-net` or `--usb-internet` to the engine's install flow, the same experimental
+  firmware as the command line.
 - **The libusb route has been proven on one Mac with one MX5 only.** One install of Flex Prime
   through the app has worked on that pair. Revert through the app, Windows, and any other Mac or
   MX5 have not been tried.
@@ -43,7 +51,7 @@ One of everything:
 | Shell | `desktop/src-tauri/src/lib.rs` | `platform.rs` (engine file name, hide console on Windows) |
 | Freezing the engine | `desktop/engine/freeze.py` | none |
 | Bundled tools | `desktop/tools/build-tools.sh` | two `case` blocks (Cygwin on Windows) |
-| CI | `.github/workflows/desktop.yml` | matrix rows and three `if:` steps |
+| CI | `.github/workflows/desktop.yml` | matrix rows and the platform-specific `if:` steps |
 
 | Temp folders | `hrpatch/tmpdirs.py` | none |
 | Links the window may open | `LINKS` in `hrpatch/app.py`, allowed in `capabilities/default.json` | none |
@@ -80,7 +88,7 @@ switch placed *after* the allow-list in `recon._fb_run` (default: Google's fastb
   is run.
 - **Windows signing:** unsigned for the first builds.
 - **Install Hardware Test** (the CLI's `diagnose`) is a text link on the start screen, below
-  the two cards (Upgrade and Revert) and the downloads line, on macOS and Windows: "Hangs on the
+  the two cards (Upgrade and Revert) and the downloads line, on macOS, Windows and Linux: "Hangs on the
   logo, or want to check your MX5 first? Install the hardware test". Its own screen carries the
   full notice. It is not a harmless check, and the app says so before the write:
   "Install Hardware Test: this temporarily replaces your MX5's firmware with a test system. For
@@ -167,13 +175,15 @@ Not tested anywhere yet:
 
 ## Building a release (CI)
 
-Run the "desktop app" workflow by hand. Per platform it builds the tools, checks that every one of
-them loads or runs under the native Python (`python -m hrpatch check-tools`: libusb is loaded from
-the tools folder and started, each e2fsprogs tool and the bundled 7-Zip is run, and a failure
-prints the system's own reason), runs the tests, freezes
-the engine, runs the smoke test using only the bundled tools, signs (if secrets are present) and
-builds the app. The `compare` job then fails unless all three platforms produced the same firmware
-file tree. That job matters: each platform's flash gate compares the build with a reference made
+Run the "desktop app" workflow by hand, or push a `desktop-v*` tag to publish a GitHub Release on
+`xbral/mx5-flex` with the macOS `.dmg`s, Windows `.exe`, Linux `.deb`, `.rpm`, `.AppImage` and
+`SHA256SUMS`. Per platform it builds the tools, checks that every one of them loads or runs under
+the native Python (`python -m hrpatch check-tools`: libusb is loaded from the tools folder and
+started, each e2fsprogs tool and the bundled 7-Zip is run, and a failure prints the system's own
+reason), runs the tests, freezes the engine, runs the smoke test using only the bundled tools,
+signs (if secrets are present) and builds the app. The Linux job also installs the `.deb` and runs
+`check-tools` from the installed engine and bundled tools, and checks the udev rule.
+The `compare` job then fails unless all platform builds produced the same firmware file tree. That job matters: each platform's flash gate compares the build with a reference made
 by the same code on the same platform, so only the comparison across platforms can catch a
 platform that builds something different. The installers are held as `unverified-*` until
 `compare` passes, then offered as `MX5-flex-*` by the `publish` job; the held copies are deleted

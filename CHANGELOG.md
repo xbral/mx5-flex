@@ -4,6 +4,14 @@ Unofficial. Tested on one HeadRush MX5. Nothing is flashed, pushed or published 
 the toolkit — you do those steps yourself.
 
 ## Unreleased
+- **Linux desktop app packages and Remote Editor over USB in the app.** The desktop installer now
+  builds `.deb`, `.rpm` and `.AppImage` packages for Linux x86_64. The `.deb` and `.rpm` install and
+  reload a udev rule for the MX5's USB fastboot interface, so the app reaches the MX5 through its
+  bundled libusb without root and without installing Google's `fastboot`; the AppImage carries the
+  same rule for a documented one-time setup. The start screen has a **Remote Editor over USB**
+  selector (Off, USB network, USB network + internet), passing the same `--usb-net` /
+  `--usb-internet` firmware options to the engine. A `desktop-v*` tag now publishes a GitHub
+  Release on `xbral/mx5-flex` with the macOS, Windows and Linux packages and `SHA256SUMS`.
 - **Optional, experimental: the Remote Editor over USB** (`./mx5-flex install --usb-net`,
   [docs/USB-NETWORK.md](docs/USB-NETWORK.md)). Adds a service that makes a network over the USB cable
   while Flex is not using the port for USB Audio or USB Transfer, and stops starting Flex's SSH server

@@ -84,10 +84,18 @@ fn start_flow(
     engine: State<'_, Engine>,
     flow: String,
     backup_dir: Option<String>,
+    usb_net: Option<String>,
 ) -> Result<(), String> {
     if !FLOWS.contains(&flow.as_str()) {
         return Err(format!("unknown flow {flow}"));
     }
+    let usb_net = usb_net.unwrap_or_default();
+    let usb_net_flag = match usb_net.as_str() {
+        "" => None,
+        "usb-net" => Some("--usb-net"),
+        "usb-internet" => Some("--usb-internet"),
+        other => return Err(format!("unknown USB network option {other}")),
+    };
     if engine.running.swap(true, Ordering::SeqCst) {
         return Err("already running".into());
     }
@@ -97,6 +105,11 @@ fn start_flow(
     cmd.arg(&flow).arg("--json").arg("--build-dir").arg(work_dir(&app)?);
     if let Some(dir) = backup_dir.filter(|d| !d.is_empty()) {
         cmd.arg("--backup-dir").arg(dir);
+    }
+    if flow == "install" {
+        if let Some(flag) = usb_net_flag {
+            cmd.arg(flag);
+        }
     }
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
 

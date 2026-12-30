@@ -2,11 +2,11 @@
 
 Run Flex Prime firmware on your HeadRush MX5.
 
-> ### 🆕 Desktop installer app for Mac and Windows (test build)
+> ### 🆕 Desktop installer app for Mac, Windows and Linux (test build)
 >
-> No command line needed. **[Download the app](https://github.com/japes98/mx5-flex/releases)**
-> and follow the **[step-by-step install guide with screenshots](https://github.com/japes98/mx5-flex/blob/main/docs/INSTALL.md)**.
-> Please read the warning below first.
+> No command line needed. **[Download the app](https://github.com/xbral/mx5-flex/releases)**
+> and follow the **[step-by-step install guide with screenshots](https://github.com/xbral/mx5-flex/blob/main/docs/INSTALL.md)**.
+> Linux has `.deb`, `.rpm` and `.AppImage` packages (x86_64). Please read the warning below first.
 
 > ### ⚠️ Unofficial. Not affiliated with HeadRush. At your own risk.
 >
@@ -25,7 +25,7 @@ Run Flex Prime firmware on your HeadRush MX5.
 > put the original MX5 2.7 firmware back, but neither is guaranteed.
 >
 > **Please don't ask HeadRush for help with this firmware.** Put the original firmware
-> back first, or [open an issue here](https://github.com/japes98/mx5-flex/issues).
+> back first, or [open an issue here](https://github.com/xbral/mx5-flex/issues).
 >
 > **There's no HeadRush firmware in this project.** You download HeadRush's two
 > official updaters yourself, and everything is built on your own computer.
@@ -314,8 +314,9 @@ reach it over Wi-Fi; the MX5 has no Wi-Fi, so this option adds a small service t
 network over the USB cable while Flex is not using the port for USB Audio or USB Transfer.
 
 **Experimental — tried on one MX5 (original az01 board) with Linux.** It is off by default:
-without the option the firmware is unchanged. The desktop installer app doesn't offer it
-yet; use the command line. To install it:
+without the option the firmware is unchanged. In the desktop installer app, choose **Remote Editor
+over USB** on the start screen (Off, USB network, or USB network + internet). From the command
+line, install it with:
 
 ```sh
 ./mx5-flex install --usb-net
