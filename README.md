@@ -42,7 +42,10 @@ presets.
 ## What's different from a real Flex Prime
 
 - **No Wi-Fi, Bluetooth or cloud features.** The MX5 doesn't appear to have the
-  hardware. Add NAM files, drum kits and songs by USB Transfer instead.
+  hardware. Add NAM files, drum kits and songs by USB Transfer instead. An optional,
+  experimental USB network lets you open Flex's Remote Editor from a computer, and
+  with `--usb-internet` reach HeadRush Cloud and TONE3000 through that computer (see
+  [Remote Editor over USB](#remote-editor-over-usb-optional-experimental)).
 - **One drum kit and one practice song are included.** HeadRush lists 16 kits for
   the Flex Prime, but its firmware file only contains one. You can add more by
   USB Transfer.
@@ -184,6 +187,10 @@ It walks you through four short steps:
 
 When it finishes, the MX5 restarts into Flex Prime.
 
+To also enable the experimental Remote Editor over USB, install with
+`./mx5-flex install --usb-net` (or `--usb-internet`); see
+[Remote Editor over USB](#remote-editor-over-usb-optional-experimental).
+
 **Your old MX5 rigs and presets won't show up in Flex Prime**, because it keeps its
 files in a separate place on the MX5. They come back if you restore the original
 firmware (below). This is why the backup step is worth doing: it keeps a copy on
@@ -191,7 +198,9 @@ your computer either way.
 
 ## Adding your own sounds
 
-The MX5 has no Wi-Fi, so you add files from your computer with USB Transfer.
+The MX5 has no Wi-Fi, so you add files from your computer with USB Transfer. With the
+optional [Remote Editor over USB](#remote-editor-over-usb-optional-experimental), you can
+also open Flex's editor in a browser and edit or save rigs.
 
 1. Connect the MX5 to your computer by USB and open **USB Transfer** on the MX5.
 2. A drive called **HeadRush** appears on your computer.
@@ -298,13 +307,100 @@ the original one: up to 256 MB, smaller when space is tight (at least 48 MB). On
 below 144 MB free does Flex Prime not start, and then the MX5 says so on its screen.
 The hardware test shows the numbers for your MX5 before you install.
 
+## Remote Editor over USB (optional, experimental)
+
+Flex Prime's Remote Editor is a web page served by the pedal itself. On a Flex Prime you
+reach it over Wi-Fi; the MX5 has no Wi-Fi, so this option adds a small service that makes a
+network over the USB cable while Flex is not using the port for USB Audio or USB Transfer.
+
+**Experimental — tried on one MX5 (original az01 board) with Linux.** It is off by default:
+without the option the firmware is unchanged. The desktop installer app doesn't offer it
+yet; use the command line. To install it:
+
+```sh
+./mx5-flex install --usb-net
+```
+
+This is the normal install plus one enumerated change: a script and service that make the
+network, a hook line in Flex's two USB scripts so the network lets go of the port first, and
+Flex's SSH server no longer started. The flash gate proves exactly these changes. Rigs,
+presets and files on the HeadRush drive are kept. To remove it, install again without
+`--usb-net`. Settings Flex keeps in `/etc` and `/var` start fresh, as with any firmware change.
+
+To also let the pedal reach the internet through your computer (for HeadRush Cloud and
+TONE3000 in the editor), install with:
+
+```sh
+./mx5-flex install --usb-internet
+```
+
+**Set up the computer (once).** The pedal is always `10.77.7.1` and has no DHCP server, so
+the computer needs `10.77.7.2`, mask `255.255.255.0`, with no gateway or DNS. On Linux with
+NetworkManager (Ubuntu, Fedora), run:
+
+```sh
+nmcli connection add type ethernet con-name mx5-usb ifname '*' ethernet.mac-address 02:4D:58:35:00:02 ipv4.method manual ipv4.addresses 10.77.7.2/24 ipv4.never-default yes ipv6.method disabled
+```
+
+To remove that setup: `nmcli connection delete mx5-usb`. On a Mac, set the same address in
+System Settings > Network > "MX5 USB network" > Details > TCP/IP > Manually. Windows has no
+built-in driver for this kind of USB network card. Optionally, add
+
+```sh
+echo '10.77.7.1 headrushprime.local' | sudo tee -a /etc/hosts
+```
+
+to open `http://headrushprime.local` instead of the address (type the `http://` the first
+time; delete that line from `/etc/hosts` to undo it).
+
+**Use it:**
+
+1. On the MX5, in Global Settings: **USB Audio: Off**, **Wi-Fi: On**, **HeadRush Remote: On**.
+   (The MX5 has no Wi-Fi to connect to and will say so; Flex only allows HeadRush Remote while
+   its Wi-Fi setting is on.)
+2. Connect the USB cable. The network comes up within about 20 seconds.
+3. Open <http://10.77.7.1> in a browser. HeadRush recommends Chrome, Edge or Safari.
+
+**USB Audio and USB Transfer come first.** The MX5 has one USB port for one purpose at a
+time. When Flex starts either of them, the network goes away; when Flex is done, it comes back
+by itself. To switch the network off without reinstalling, put an empty file named
+`usb-network-off.txt` on the HeadRush drive (using USB Transfer); delete the file to switch it
+on again.
+
+**With `--usb-internet`:** the pedal sends everything that is not for the computer itself to
+`10.77.7.2`, and asks that address for names. Nothing gets out until the computer shares its
+connection. On Linux with NetworkManager, after the setup above, run:
+
+```sh
+nmcli connection modify mx5-usb ipv4.method shared
+nmcli connection up mx5-usb
+```
+
+To stop sharing, set `ipv4.method manual` and run the second command again. Mac and Windows
+connection sharing are not documented yet. Pages on the MX5's own screen that ask for Wi-Fi
+may still ask for it, and the pedal's online firmware update should not be used (the part
+that would write it is disabled). HeadRush's servers will see a Flex Prime and may receive
+reports or content requests from it; how they treat an MX5 running Flex is not known.
+
+**Tried on one MX5 with Linux:** the network comes up by itself, the editor opens by address
+and by name and shows the current rig, rigs can be made, changed and saved, and the network
+comes back after USB Transfer. With `--usb-internet`: the pedal sets its own clock, loads
+HeadRush Cloud's public list and signs in to TONE3000 from the editor.
+
+**Not tried on a pedal yet:** the hand-over to USB Audio, the `usb-network-off.txt` file,
+Cloud sign-in and downloads, a Mac, and the revised az01b board. See
+[docs/USB-NETWORK.md](docs/USB-NETWORK.md) for full setup, troubleshooting, Docker firewall
+rules and exactly what changes in the firmware.
+
 ## Advanced
 
 MX5-flex is a wrapper around a lower-level toolkit. If you'd rather drive each step
 yourself, the underlying commands still work — `python3 -m hrpatch wizard` for a
 guided path, or `inspect` / `build-stage1` / `verify-stage1` / `flash-rootfs` for
 the individual steps. See [docs/](docs/) for the detail: `PORTABILITY.md`,
-`GATES.md`, `BACKUP.md`, `RECON.md`.
+`GATES.md`, `BACKUP.md`, `RECON.md`. The optional, experimental Remote Editor over USB is
+described [above](#remote-editor-over-usb-optional-experimental) and in
+[docs/USB-NETWORK.md](docs/USB-NETWORK.md).
 
 ## See also
 
