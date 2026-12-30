@@ -7,49 +7,138 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div class="backdrop" aria-hidden="true"></div>
+  <div class="backdrop-grid" aria-hidden="true"></div>
+
   <!-- HOME: the only screen with words of its own. Everything after it is the engine talking. -->
-  <main id="home" class="screen">
-    <img class="wordmark" src="wordmark.png" alt="MX5-flex">
-    <p class="tagline">Flex Prime 5.2.0 for the HeadRush MX5</p>
-    <div class="cards">
-      <button class="card primary" data-flow="install">
-        <span class="led"></span>
-        <strong>Upgrade</strong>
-        <span>Install Flex Prime 5.2.0 on your MX5. The firmware is built from HeadRush's own updaters.</span>
+  <main id="home" class="screen home">
+    <header class="home-header">
+      <div class="header-status">
+        <span class="status-dot"></span>
+        <span>Desktop installer</span>
+        <span class="header-sep">/</span>
+        <span class="header-muted">Local build · Reversible</span>
+      </div>
+      <div class="header-chips">
+        <span class="chip"><span class="chip-dot"></span>Flex Prime 5.2.0</span>
+        <span class="chip chip-muted">HeadRush MX5</span>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="eyebrow">
+        <span class="eyebrow-line"></span>
+        <span>Unofficial firmware installer</span>
+        <span class="eyebrow-line"></span>
+      </div>
+      <div class="wordmark-stage">
+        <img class="wordmark" src="wordmark.png" alt="MX5-flex">
+      </div>
+      <p class="tagline">Flex Prime 5.2.0 for the HeadRush MX5</p>
+      <p class="hero-copy">A studio-grade installer for your MX5. Built locally from HeadRush's own updaters, verified file by file, written only when you confirm.</p>
+      <div class="hero-facts" aria-label="Highlights">
+        <span class="fact"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.7 13 3.8v4.1c0 3.1-2.1 5.5-5 6.5-2.9-1-5-3.4-5-6.5V3.8L8 1.7Z"/><path d="m5.8 8 1.5 1.5 3-3.2"/></svg>Verified gate</span>
+        <span class="fact"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2v11.6M4.4 5.6 8 2 11.6 5.6M4.4 10.4 8 14l3.6-3.6"/></svg>Local build</span>
+        <span class="fact"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.5-3.5"/><path d="M3 4.2v3.1h3.1"/></svg>Fully reversible</span>
+      </div>
+    </section>
+
+    <section class="action-grid" aria-label="Choose an action">
+      <button class="card card-primary" data-flow="install">
+        <span class="card-sheen" aria-hidden="true"></span>
+        <span class="card-top">
+          <span class="card-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/></svg>
+          </span>
+          <span class="card-kicker"><span class="kicker-dot"></span>Recommended</span>
+        </span>
+        <span class="card-title">Upgrade</span>
+        <span class="card-desc">Install Flex Prime 5.2.0 on your MX5. The firmware is built from HeadRush's own updaters.</span>
+        <span class="card-cta">Start upgrade
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg>
+        </span>
       </button>
+
       <button class="card" data-flow="restore">
-        <span class="led"></span>
-        <strong>Revert</strong>
-        <span>Put the original MX5 2.7 firmware back, any time.</span>
+        <span class="card-sheen" aria-hidden="true"></span>
+        <span class="card-top">
+          <span class="card-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8.5A8 8 0 1 1 4 15"/><path d="M4 4.5v4.2h4.2"/></svg>
+          </span>
+          <span class="card-kicker card-kicker-muted">Factory restore</span>
+        </span>
+        <span class="card-title">Revert</span>
+        <span class="card-desc">Put the original MX5 2.7 firmware back, any time.</span>
+        <span class="card-cta card-cta-muted">Restore original
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg>
+        </span>
       </button>
-    </div>
-    <p class="needs">You'll need two downloads from
-      <a class="link" href="#" data-url="https://www.headrushfx.com/downloads">headrushfx.com/downloads</a>:
-      <b>Flex Prime 5.2.0 Firmware Updater</b> and <b>MX5 2.7 Firmware Updater</b> (Mac or Windows).</p>
-    <p class="fineprint">Hangs on the logo, or want to check your MX5 first?
-      <button class="link" data-flow="diagnose">Install the hardware test</button>: about 10 minutes, then go back to the original firmware or install Flex Prime.</p>
-    <div class="backup-row">
-      <span>Sound backups are saved to <b id="backup-dir-label">your home folder</b></span>
-      <button id="choose-backup" class="link">Change…</button>
-    </div>
-    <div class="option-row">
-      <label for="usb-net"><b>Remote Editor over USB</b> <em>(experimental)</em></label>
-      <select id="usb-net">
-        <option value="">Off</option>
-        <option value="usb-net">USB network</option>
-        <option value="usb-internet">USB network + internet</option>
-      </select>
-      <a class="link" href="#" data-url="https://github.com/xbral/mx5-flex/blob/main/docs/USB-NETWORK.md">Setup guide</a>
-    </div>
-    <p class="fineprint">Trouble at the install step, or a new cable?
-      <button class="link" data-flow="usb-test">Run the USB test</button>: about a minute, builds nothing, writes nothing.</p>
-    <p class="risk">Unofficial, and at your own risk. Nothing on your MX5 changes until you confirm.</p>
+    </section>
+
+    <section class="preferences" aria-label="Install preferences">
+      <div class="pref backup-row">
+        <span class="pref-icon">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 6.2A1.7 1.7 0 0 1 4.2 4.5h3l1.5 1.6h7.1a1.7 1.7 0 0 1 1.7 1.7v6.5a1.7 1.7 0 0 1-1.7 1.7H4.2a1.7 1.7 0 0 1-1.7-1.7V6.2Z"/></svg>
+        </span>
+        <div class="pref-copy">
+          <span class="pref-label">Backup destination</span>
+          <span class="pref-value">Sound backups are saved to <b id="backup-dir-label">your home folder</b></span>
+        </div>
+        <button id="choose-backup" class="link">Change…</button>
+      </div>
+      <div class="pref-divider"></div>
+      <div class="pref option-row">
+        <span class="pref-icon">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3v5.2a2 2 0 0 0 .9 1.7l.4.3v6.6h3.4v-6.6l.4-.3a2 2 0 0 0 .9-1.7V3M5.5 3v4M10 3v4M14.5 3v4M8.3 16.8v.7M11.7 16.8v.7"/></svg>
+        </span>
+        <div class="pref-copy">
+          <label for="usb-net" class="pref-label"><b>Remote Editor over USB</b> <em>(experimental)</em></label>
+          <span class="pref-hint">Flex's web editor in your browser over the USB cable</span>
+        </div>
+        <div class="select-wrap">
+          <select id="usb-net" aria-label="Remote Editor over USB">
+            <option value="">Off</option>
+            <option value="usb-net">USB network</option>
+            <option value="usb-internet">USB network + internet</option>
+          </select>
+          <svg class="select-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+        </div>
+        <a class="link" href="#" data-url="https://github.com/xbral/mx5-flex/blob/main/docs/USB-NETWORK.md">Setup guide</a>
+      </div>
+    </section>
+
+    <section class="briefing">
+      <p class="needs">
+        <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v9M5.5 7.5 9 11l3.5-3.5M3.5 14.5h11"/></svg>
+        <span>You'll need two downloads from <a class="link" href="#" data-url="https://www.headrushfx.com/downloads">headrushfx.com/downloads</a>: <b>Flex Prime 5.2.0 Firmware Updater</b> and <b>MX5 2.7 Firmware Updater</b> (Mac or Windows).</span>
+      </p>
+    </section>
+
+    <footer class="home-footer">
+      <div class="utility-row">
+        <p class="fineprint">Hangs on the logo, or want to check your MX5 first?
+          <button class="link" data-flow="diagnose">Install the hardware test</button>
+          <span class="fineprint-detail">· about 10 minutes, then go back to the original firmware or install Flex Prime.</span>
+        </p>
+        <p class="fineprint">Trouble at the install step, or a new cable?
+          <button class="link" data-flow="usb-test">Run the USB test</button>
+          <span class="fineprint-detail">· about a minute, builds nothing, writes nothing.</span>
+        </p>
+      </div>
+      <p class="risk">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.7 13 3.8v4.1c0 3.1-2.1 5.5-5 6.5-2.9-1-5-3.4-5-6.5V3.8L8 1.7Z"/><path d="M8 5.2v3.2M8 10.5v.3"/></svg>
+        <span>Unofficial, and at your own risk. Nothing on your MX5 changes until you confirm.</span>
+      </p>
+    </footer>
   </main>
 
-  <main id="run" class="screen" hidden>
+  <main id="run" class="screen run" hidden>
     <header class="topbar">
       <img class="wordmark small" src="wordmark.png" alt="MX5-flex">
-      <h1 id="flow-title"></h1>
+      <div class="topbar-title">
+        <span class="topbar-kicker">Installer session</span>
+        <h1 id="flow-title"></h1>
+      </div>
       <button id="stop" class="ghost">Stop</button>
     </header>
 
@@ -65,7 +154,13 @@
       <div class="activity"><span id="activity"></span><span id="elapsed"></span></div>
     </section>
 
-    <section id="console" class="console" aria-live="polite"></section>
+    <div class="console-shell">
+      <div class="console-head">
+        <span><span class="console-dot"></span>Activity</span>
+        <span class="console-hint">Details: Ctrl/⌘ + D</span>
+      </div>
+      <section id="console" class="console" aria-live="polite"></section>
+    </div>
 
     <section id="prompt" class="prompt" hidden></section>
 
