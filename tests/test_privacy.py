@@ -55,8 +55,8 @@ WINDOWS_LINES = [
      r"  | libusb: debug [winusb_get_device_list] ENUM processing USBSTOR\DISK&VEN_HEADRUSH&PROD_MX5&REV_0414\<id>"),
     ("OK       libusb loads and starts: \\\\?\\C:\\Users\\Some One\\AppData\\Local\\MX5-flex\\tools\\libusb-1.0.dll",
      "OK       libusb loads and starts: %USERPROFILE%\\AppData\\Local\\MX5-flex\\tools\\libusb-1.0.dll"),
-    (r"  Drag in either updater, or choose it: C:\Users\Some One\Desktop\HeadRush MX5 2.7 Firmware Updater - Win.exe.zip",
-     r"  Drag in either updater, or choose it: %USERPROFILE%\Desktop\HeadRush MX5 2.7 Firmware Updater - Win.exe.zip"),
+    (r"  Drag in the MX5 2.7 Firmware Updater, or choose it: C:\Users\Some One\Desktop\HeadRush MX5 2.7 Firmware Updater - Win.exe.zip",
+     r"  Drag in the MX5 2.7 Firmware Updater, or choose it: %USERPROFILE%\Desktop\HeadRush MX5 2.7 Firmware Updater - Win.exe.zip"),
 ]
 MACOS_LINES = [
     ("  | libusb: debug [darwin_get_cached_device] finding cached device for sessionID 0x1100000a5ac8600",
@@ -219,8 +219,8 @@ def test_a_whole_simulated_install_log_has_no_home_path_and_no_instance_id():
             os.path.isfile = lambda p: p in (flex, mx5) or saved_isfile(p)
             # the screen transcript: the first step, the two updaters, a file that is not there
             ok(A._confirm_headrush_updater_ran(ui), "the first step is answered yes")
-            ok(ui.ask_path("  Drag in either updater, or choose it: ", "installer") == flex, "the path itself is untouched")
-            ok(ui.ask_path("  Now drag in the MX5 2.7 updater, or choose it: ", "installer") == mx5, "the path itself is untouched")
+            ok(ui.ask_path("  Drag in the MX5 2.7 Firmware Updater, or choose it: ", "installer") == flex, "the path itself is untouched")
+            ok(ui.ask_path("  Drag in the Flex Prime 5.2.0 Firmware Updater, or choose it: ", "installer") == mx5, "the path itself is untouched")
             ok(ui.ask_path("  Again: ", "installer") == mx5, "a wrong path is reported, then the right one is taken")
             ui.say(f"  Saved to: {WIN_HOME}\\MX5 backup 2026-12-22")
             ui.status(f"  Checking {mx5} ... 0:03")

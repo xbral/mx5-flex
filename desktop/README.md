@@ -12,9 +12,9 @@ tool (`./mx5-flex`) is unchanged and remains the proven path.
   that lets the bundled libusb open the MX5 in fastboot mode without root or a fastboot program;
   the AppImage ships the same rule at `/usr/share/mx5-flex/70-mx5-flex.rules` for a manual install
   (see `docs/INSTALL.md`).
-- **The start screen has Remote Editor over USB** (Off / USB network / USB network + internet):
-  it passes `--usb-net` or `--usb-internet` to the engine's install flow, the same experimental
-  firmware as the command line.
+- **The first step of Upgrade asks how to install** (Standard install / USB network / USB network
+  + internet): the engine asks in the app's JSON flow and builds the same experimental firmware as
+  `--usb-net` / `--usb-internet` on the command line.
 - **The libusb route has been proven on one Mac with one MX5 only.** One install of Flex Prime
   through the app has worked on that pair. Revert through the app, Windows, and any other Mac or
   MX5 have not been tried.
@@ -87,9 +87,9 @@ switch placed *after* the allow-list in `recon._fb_run` (default: Google's fastb
   Windows) and never needs one from the computer. It only unpacks the updater; nothing in it
   is run.
 - **Windows signing:** unsigned for the first builds.
-- **Install Hardware Test** (the CLI's `diagnose`) is a text link on the start screen, below
-  the two cards (Upgrade and Revert) and the downloads line, on macOS, Windows and Linux: "Hangs on the
-  logo, or want to check your MX5 first? Install the hardware test". Its own screen carries the
+- **Install Hardware Test** (the CLI's `diagnose`) and the **USB test** live in the **HeadRush MX5
+  Utility** menu in the title bar (top left), on macOS, Windows and Linux. The hardware test entry
+  says "Hangs on the logo, or want to check your MX5 first? About 10 minutes." Its own screen carries the
   full notice. It is not a harmless check, and the app says so before the write:
   "Install Hardware Test: this temporarily replaces your MX5's firmware with a test system. For
   about 10 minutes your MX5 can't be used as a pedal and stays on its loading screen; that's

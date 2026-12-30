@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 600" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="topGlow" cx="50%" cy="0%" r="75%">
+      <stop offset="0" stop-color="#3a0a10" stop-opacity=".9"/>
+      <stop offset=".45" stop-color="#16070a" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#050507" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="rightGlow" cx="96%" cy="48%" r="55%">
+      <stop offset="0" stop-color="#7c0b16" stop-opacity=".45"/>
+      <stop offset=".5" stop-color="#29080d" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#050507" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="leftGlow" cx="6%" cy="70%" r="50%">
+      <stop offset="0" stop-color="#5e0a13" stop-opacity=".38"/>
+      <stop offset="1" stop-color="#050507" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7d0d17" stop-opacity=".1"/>
+      <stop offset=".4" stop-color="#ff2734" stop-opacity=".95"/>
+      <stop offset=".75" stop-color="#ff5c64" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#a80f19" stop-opacity=".15"/>
+    </linearGradient>
+    <linearGradient id="wave2" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#6d0a13" stop-opacity=".1"/>
+      <stop offset=".45" stop-color="#ff1e2d" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#ff6f76" stop-opacity=".25"/>
+    </linearGradient>
+    <filter id="blurL"><feGaussianBlur stdDeviation="16"/></filter>
+    <filter id="blurM"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="blurS"><feGaussianBlur stdDeviation="2"/></filter>
+  </defs>
+  <rect width="1040" height="600" fill="#050507"/>
+  <rect width="1040" height="600" fill="url(#topGlow)"/>
+  <rect width="1040" height="600" fill="url(#rightGlow)"/>
+  <rect width="1040" height="600" fill="url(#leftGlow)"/>
+
+  <!-- sweeping red light ribbons -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M-40 360 C 180 410, 330 470, 560 610" stroke="url(#wave)" stroke-width="46" filter="url(#blurL)" opacity=".72"/>
+    <path d="M-20 368 C 195 415, 340 472, 570 608" stroke="url(#wave2)" stroke-width="2.2" filter="url(#blurS)" opacity=".85"/>
+    <path d="M-30 220 C 70 330, 130 420, 30 580" stroke="url(#wave)" stroke-width="28" filter="url(#blurL)" opacity=".48"/>
+    <path d="M-10 250 C 80 345, 128 430, 55 585" stroke="url(#wave2)" stroke-width="1.6" filter="url(#blurS)" opacity=".65"/>
+    <path d="M560 -40 C 690 80, 760 190, 1080 270" stroke="url(#wave2)" stroke-width="34" filter="url(#blurL)" opacity=".5"/>
+    <path d="M610 -30 C 720 85, 790 190, 1070 258" stroke="url(#wave)" stroke-width="1.8" filter="url(#blurS)" opacity=".75"/>
+    <path d="M900 620 C 830 520, 900 430, 1080 360" stroke="url(#wave)" stroke-width="30" filter="url(#blurL)" opacity=".5"/>
+    <path d="M920 610 C 860 520, 920 440, 1070 370" stroke="url(#wave2)" stroke-width="1.5" filter="url(#blurS)" opacity=".68"/>
+    <path d="M180 660 C 330 560, 470 520, 660 400" stroke="url(#wave)" stroke-width="16" filter="url(#blurM)" opacity=".22"/>
+  </g>
+
+  <rect width="1040" height="600" fill="none"/>
+</svg>

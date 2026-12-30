@@ -3694,14 +3694,15 @@ def test_app_get_both_installers_either_order():
         f, m = app._get_both_installers(ui)
         assert os.path.abspath(f) == os.path.abspath(flex) and os.path.abspath(m) == os.path.abspath(mx5)
         assert any("Checking the file" in x for x in ui.out), ui.out
-        assert "either updater" in prompts[0], prompts
-        assert any("Now drag in the Flex Prime 5.2.0 updater" in p for p in prompts), prompts
+        assert "Drag in the MX5 2.7 Firmware Updater and press Enter" in prompts[0], prompts
+        assert any("Drag in the Flex Prime 5.2.0 Firmware Updater and press Enter" in p for p in prompts), prompts
 
-        # Flex first, then MX5
+        # Flex first, then MX5 (the first prompt still names the MX5 2.7 updater; either order works)
         ui = _ui_nontty(_typed(flex, mx5)); prompts = _capture(ui)
         f, m = app._get_both_installers(ui)
         assert os.path.abspath(f) == os.path.abspath(flex) and os.path.abspath(m) == os.path.abspath(mx5)
-        assert any("Now drag in the MX5 2.7 updater" in p for p in prompts), prompts
+        assert "Drag in the MX5 2.7 Firmware Updater and press Enter" in prompts[0], prompts
+        assert any("Drag in the MX5 2.7 Firmware Updater and press Enter" in p for p in prompts[1:]), prompts
 
         # same file twice, then the right one
         ui = _ui_nontty(_typed(flex, flex, mx5)); _capture(ui)

@@ -288,8 +288,7 @@ five minutes, that is a result too: the MX5 didn't start the Flex Prime system f
 enough to report, which points at the start-up core (kernel) or the hardware
 description, not the app. The tool says so and takes you straight to restoring the
 original. If the report disk did appear but the tool didn't recognise it, it says
-that instead, and you can copy `REPORT.TXT` from the `MX5REPORT` drive yourself. In the desktop app this is the link **Install the hardware test** on the start
-screen, below Upgrade and Revert.
+that instead, and you can copy `REPORT.TXT` from the `MX5REPORT` drive yourself. In the desktop app, open the **HeadRush MX5 Utility** menu (top left) and choose **Install the hardware test**.
 
 ## Will it work on my MX5?
 
@@ -314,9 +313,9 @@ reach it over Wi-Fi; the MX5 has no Wi-Fi, so this option adds a small service t
 network over the USB cable while Flex is not using the port for USB Audio or USB Transfer.
 
 **Experimental — tried on one MX5 (original az01 board) with Linux.** It is off by default:
-without the option the firmware is unchanged. In the desktop installer app, choose **Remote Editor
-over USB** on the start screen (Off, USB network, or USB network + internet). From the command
-line, install it with:
+without the option the firmware is unchanged. In the desktop installer app, the first step of
+**Upgrade** asks how to install: **Standard install**, **USB network**, or **USB network +
+internet**. From the command line, install it with:
 
 ```sh
 ./mx5-flex install --usb-net

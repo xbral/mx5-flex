@@ -5,17 +5,26 @@ the toolkit — you do those steps yourself.
 
 ## Unreleased
 - **Redesigned desktop app interface.** The home screen and the installer session screens now use
-  a refined dark studio look: ambient backdrop, glass preference deck, hierarchical Upgrade/Revert
-  cards, status chips, inline icons, clearer progress/console panels and motion with reduced-motion
-  support. All wording and flows stay the same.
+  a refined dark studio look: HeadRush-inspired vector logo and local Source Sans 3 font, angular
+  panels, hierarchical Upgrade/Revert cards, status chips, clearer progress/console panels and
+  motion with reduced-motion support. The install safety checks stay the same.
 - **Linux desktop app packages and Remote Editor over USB in the app.** The desktop installer now
   builds `.deb`, `.rpm` and `.AppImage` packages for Linux x86_64. The `.deb` and `.rpm` install and
   reload a udev rule for the MX5's USB fastboot interface, so the app reaches the MX5 through its
   bundled libusb without root and without installing Google's `fastboot`; the AppImage carries the
-  same rule for a documented one-time setup. The start screen has a **Remote Editor over USB**
-  selector (Off, USB network, USB network + internet), passing the same `--usb-net` /
-  `--usb-internet` firmware options to the engine. A `desktop-v*` tag now publishes a GitHub
-  Release on `xbral/mx5-flex` with the macOS, Windows and Linux packages and `SHA256SUMS`.
+  same rule for a documented one-time setup. In the desktop app, the first step of Upgrade asks
+  how to install (**Standard install**, **USB network**, or **USB network + internet**), building
+  the same experimental firmware as `--usb-net` / `--usb-internet` on the command line. A
+  `desktop-v*` tag publishes a GitHub Release on `xbral/mx5-flex` with the macOS, Windows and
+  Linux packages and `SHA256SUMS`.
+- **App: install type is the first Upgrade step, and prompts name the exact updater.** The home
+  screen no longer has a USB-network combo box; the engine asks inside the Upgrade flow
+  (`1 of 5 - Install type`) with three clear choices. The file prompt now reads "Drag in the MX5
+  2.7 Firmware Updater, or choose it" and the second prompt names its updater in full.
+- **Desktop home matches the approved mockup:** custom title bar with window controls and the
+  **HeadRush MX5 Utility** tools menu (hardware test and USB test), red-light backdrop, vector
+  MX5 device illustration, two action cards with inner buttons, single Backup destination panel,
+  download pills and risk pill; the window opens at `1040×600` without native decorations.
 - **Optional, experimental: the Remote Editor over USB** (`./mx5-flex install --usb-net`,
   [docs/USB-NETWORK.md](docs/USB-NETWORK.md)). Adds a service that makes a network over the USB cable
   while Flex is not using the port for USB Audio or USB Transfer, and stops starting Flex's SSH server

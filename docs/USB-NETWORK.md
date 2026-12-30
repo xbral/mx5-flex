@@ -9,8 +9,8 @@ option adds a small service that does so.
 
 ## Install
 
-In the desktop app, choose **Remote Editor over USB** on the start screen (Off, USB network, or
-USB network + internet) before clicking **Upgrade**. From the command line:
+In the desktop app, click **Upgrade** and choose **USB network** or **USB network + internet** in
+the first step of the flow. From the command line:
 
 ```sh
 ./mx5-flex install --usb-net
