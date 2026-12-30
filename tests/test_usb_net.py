@@ -422,6 +422,46 @@ def test_install_asks_for_it_only_with_the_option():
     print("ok   install hands the option to the build, and a normal install is unchanged")
 
 
+def test_app_install_with_usb_net_shows_a_link_and_passes_the_option():
+    """The desktop app path: --json install with --usb-net gets app wording (no terminal flags),
+    a clickable USB network guide link, and the same usb_net=True handed to the build."""
+    import io, json, sys
+    names = ("_confirm_headrush_updater_ran", "_ensure_tools", "_get_both_installers", "_check_free_space", "_build_or_reuse")
+    saved = {n: getattr(A, n) for n in names}
+    saved_ask = A.UI.ask_word
+    saved_stdin, saved_stdout = sys.stdin, sys.stdout
+    got = []
+    work = tempfile.mkdtemp(prefix="hrtest-usbnet-")
+    def build(*a, **k):
+        got.append((a[4:], k)); raise A.AppAbort()
+    try:
+        A._confirm_headrush_updater_ran = lambda ui: True
+        A._ensure_tools = A._check_free_space = lambda *a, **k: None
+        A._get_both_installers = lambda ui: ("flex", "mx5")
+        A._build_or_reuse = build
+        A.UI.ask_word = lambda self, *a, **k: "skip"
+        out = io.StringIO()
+        sys.stdin = io.StringIO("")
+        sys.stdout = out
+        try:
+            rc = A.install(["--json", "--usb-net", "--build-dir", work])
+        finally:
+            sys.stdin, sys.stdout = saved_stdin, saved_stdout
+        events = [json.loads(l) for l in out.getvalue().splitlines() if l.strip()]
+    finally:
+        for n, f in saved.items():
+            setattr(A, n, f)
+        A.UI.ask_word = saved_ask
+        shutil.rmtree(work, ignore_errors=True)
+    text = "\n".join(e.get("text", "") for e in events)
+    ok(rc == 1 and got == [(("live",), {"usb_net": True})], f"option handed to the build: {got}")
+    ok("Remote Editor over USB is on" in text and "--usb-" not in text and "docs/USB-NETWORK.md" not in text,
+       "app wording uses no terminal flags or raw doc paths")
+    links = [(e["text"][sp[0]:sp[1]], sp[3]) for e in events for sp in e.get("spans", []) if sp[2] == "link"]
+    ok(("USB network guide", A.LINKS["USB network guide"]) in links, f"the guide is clickable: {links}")
+    print("ok   the desktop app installs with USB net and links to the guide")
+
+
 def test_docs_say_what_the_script_does():
     doc = open(os.path.join(ROOT, "docs", "USB-NETWORK.md"), encoding="utf-8").read()
     sh = open(SCRIPT, encoding="utf-8").read()

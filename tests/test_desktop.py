@@ -762,13 +762,15 @@ def _links_in(events):
     return [(e["text"][sp[0]:sp[1]], sp[3]) for e in events for sp in e.get("spans", []) if sp[2] == "link"]
 
 def test_links_are_only_headrush_downloads_page_and_the_sounds_guide():
-    """The app shows two links and can open nothing else: HeadRush's downloads PAGE (never a file;
-    the app downloads nothing) and the README section on GitHub. The engine's list, the window's
-    permission list and the start screen must agree."""
+    """The app opens only the pages the engine and start screen name: HeadRush's downloads PAGE
+    (never a file; the app downloads nothing), the README section on GitHub and the USB network
+    guide. The engine's list, the window's permission list and the start screen must agree."""
     import re
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     urls = sorted(A.LINKS.values())
-    ok(urls == ["https://github.com/japes98/mx5-flex#adding-your-own-sounds", "https://www.headrushfx.com/downloads"], str(urls))
+    ok(urls == ["https://github.com/xbral/mx5-flex#adding-your-own-sounds",
+                "https://github.com/xbral/mx5-flex/blob/main/docs/USB-NETWORK.md",
+                "https://www.headrushfx.com/downloads"], str(urls))
     ok(not any(re.search(r"\.(zip|exe|dmg|img|pkg|msi)\b", u, re.I) for u in urls), "a page, never a file")
     # the engine: a link is a span with its address; the words stay plain text, and the terminal sees no change
     ui, out = _ui([])
@@ -795,7 +797,9 @@ def test_links_are_only_headrush_downloads_page_and_the_sounds_guide():
        and "opener:allow-default-urls" not in cap["permissions"], "no permission to open any other address")
     # the start screen: the same downloads address, and exactly what to download
     home = open(os.path.join(root, "desktop", "ui", "index.html"), encoding="utf-8").read()
-    ok(re.findall(r'data-url="([^"]+)"', home) == [A.LINKS["headrushfx.com/downloads"]], "start screen links to HeadRush's downloads page")
+    home_urls = sorted(re.findall(r'data-url="([^"]+)"', home))
+    ok(home_urls == sorted([A.LINKS["headrushfx.com/downloads"], A.LINKS["USB network guide"]]),
+       f"start screen links only to the downloads page and the USB network guide: {home_urls}")
     ok("<b>Flex Prime 5.2.0 Firmware Updater</b>" in home and "<b>MX5 2.7 Firmware Updater</b>" in home and "(Mac or Windows)" in home,
        "start screen names exactly what to download")
     js = open(os.path.join(root, "desktop", "ui", "app.js"), encoding="utf-8").read()
@@ -1037,11 +1041,12 @@ def test_ci_publishes_an_installer_only_after_all_platforms_compare_equal():
     wf = open(os.path.join(root, ".github", "workflows", "desktop.yml"), encoding="utf-8").read()
     build, rest = wf.split("\n  compare:\n", 1)
     compare, rest = rest.split("\n  publish:\n", 1)
-    publish, discard = rest.split("\n  discard:\n", 1)
+    publish, rest = rest.split("\n  release:\n", 1)
+    rel, discard = rest.split("\n  discard:\n", 1)
     rows = re.findall(r"- \{ name: ([\w-]+),", build)
-    ok(len(rows) == 3 and "windows-x64" in rows, f"build platforms: {rows}")
+    ok(len(rows) == 4 and "windows-x64" in rows and "linux-x64" in rows, f"build platforms: {rows}")
     want = re.search(r'PLATFORMS: "([^"]+)"', compare).group(1).split()
-    ok(sorted(want) == sorted(rows), f"compare requires every build platform, Windows included: {want}")
+    ok(sorted(want) == sorted(rows), f"compare requires every build platform, Windows and Linux included: {want}")
     ok("sorted(seen) != want" in compare and "!= 1" in compare and "sys.exit(" in compare, "compare fails unless all are present and identical")
     ok("needs: build" in compare and "if:" not in compare, "compare does not run (and so nothing is published) if any build failed")
     ok("MX5-flex-" not in build and 'name: "unverified-${{ matrix.name }}"' in build, "the build job only holds installers as unverified")
@@ -1049,23 +1054,73 @@ def test_ci_publishes_an_installer_only_after_all_platforms_compare_equal():
     ok(sorted(re.findall(r"name: MX5-flex-([\w-]+),", publish)) == sorted(rows), "one download per platform")
     ok("if: always()" in discard and 'startswith("unverified-")' in discard and "-X DELETE" in discard,
        "unverified installers are deleted at the end of every run")
+    # a desktop-v* tag publishes a GitHub Release only after compare + publish, with checksums
+    ok("needs: publish" in rel and "contents: write" in rel and "refs/tags/desktop-v" in rel,
+       "the release job runs for a desktop-v* tag after publish")
+    ok("sha256sum" in rel and "gh release create" in rel and "gh release upload" in rel, "release has checksums and handles re-runs")
+    for ext in (".dmg", ".exe", ".deb", ".rpm", ".AppImage"):
+        ok(ext in build and ext in rel, f"installers of type {ext} are built and published")
     # every bundled part is loaded or run right after the tools are built, on every platform, and
-    # on Windows once more from where the installer put it, before anything is uploaded
+    # on Windows and Linux once more from where the package put it, before anything is uploaded
     names = re.findall(r"- name: (.+)", build)
     first = "Every bundled tool loads and runs (native Python)"
-    ok(first in names and names.index(first) == names.index("Build bundled tools (macOS)") + 1, f"tools are checked right after they are built: {names}")
+    ok(first in names and names.index(first) == names.index("Build bundled tools (macOS and Linux)") + 1, f"tools are checked right after they are built: {names}")
     step = build.split("- name: " + first, 1)[1].split("- name:", 1)[0]
     ok("if:" not in step and "HRPATCH_FASTBOOT: libusb" in step and "HRPATCH_TOOLS_DIR:" in step and "python -m hrpatch check-tools" in step,
        "by the native Python, with the app's settings, on every platform")
-    inst = "The installed app's tools load and run (Windows)"
-    ok(inst in names and names.index(inst) > names.index("Build the app (unsigned)"), "the installed copy is checked after the app is built")
-    step = build.split("- name: " + inst, 1)[1]
-    ok(step.index("check-tools") < step.index("upload-artifact") and '"/S"' in step and "$LASTEXITCODE -ne 0" in step,
-       "and before the installer is uploaded")
+    for inst, marker in (("The installed app's tools load and run (Windows)", '"/S"'),
+                         ("The installed app's tools load and run (Linux)", "70-mx5-flex.rules")):
+        ok(inst in names and names.index(inst) > names.index("Build the app (unsigned)"), "the installed copy is checked after the app is built")
+        step = build.split("- name: " + inst, 1)[1]
+        ok(step.index("check-tools") < step.index("upload-artifact") and marker in step, "and before the installer is uploaded")
     tools_sh = open(os.path.join(root, "desktop", "tools", "build-tools.sh"), encoding="utf-8").read()
     ok('find "$out" -maxdepth 1 -type f -exec chmod 755 {} +' in tools_sh
        and tools_sh.index("-exec chmod 755") > tools_sh.index('cp 7zip-pkg/x64/7za.exe "$out/"'),
        "the tools build makes every shipped program and library executable, after the last one is copied in")
+
+def test_linux_packages_carry_the_udev_rule_for_the_mx5_fastboot_interface():
+    """Linux .deb/.rpm install the udev rule automatically (and reload udev), so the app's bundled
+    libusb can open the MX5 without root or a fastboot program. The AppImage carries the same rule
+    for the manual step in docs/INSTALL.md."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    conf = json.load(open(os.path.join(root, "desktop", "src-tauri", "tauri.conf.json"), encoding="utf-8"))
+    bundle = conf["bundle"]
+    for target in ("dmg", "nsis", "deb", "rpm", "appimage"):
+        ok(target in bundle["targets"], f"bundle target {target}")
+    rule = open(os.path.join(root, "desktop", "src-tauri", "linux", "70-mx5-flex.rules"), encoding="utf-8").read()
+    ok('IMPORT{builtin}="usb_id"' in rule and 'ENV{ID_USB_INTERFACES}=="*:ff4203:*"' in rule
+       and 'TAG+="uaccess"' in rule and 'MODE="0666"' in rule,
+       "the udev rule matches the fastboot interface class and grants access")
+    script = open(os.path.join(root, "desktop", "src-tauri", "linux", "udev-reload.sh"), encoding="utf-8").read()
+    ok("udevadm control --reload-rules" in script and "udevadm trigger" in script and "exit 0" in script,
+       "the package script reloads udev and never fails the package manager")
+    for kind in ("deb", "rpm"):
+        cfg = bundle["linux"][kind]
+        ok(cfg["files"]["/usr/lib/udev/rules.d/70-mx5-flex.rules"] == "linux/70-mx5-flex.rules", f"{kind} installs the rule")
+        ok(cfg["postInstallScript"] == "linux/udev-reload.sh" and cfg["postRemoveScript"] == "linux/udev-reload.sh",
+           f"{kind} reloads udev on install and remove")
+    ok(bundle["linux"]["appimage"]["files"]["/usr/share/mx5-flex/70-mx5-flex.rules"] == "linux/70-mx5-flex.rules",
+       "the AppImage carries the rule for the manual setup")
+    wf = open(os.path.join(root, ".github", "workflows", "desktop.yml"), encoding="utf-8").read()
+    ok("os: ubuntu-22.04" in wf and "libwebkit2gtk-4.1-dev" in wf and "libfuse2" in wf and "patchelf" in wf,
+       "the Linux CI runner installs the Tauri and AppImage build dependencies")
+
+
+def test_usb_net_option_is_in_the_desktop_app():
+    """The start screen has Off / USB network / USB network + internet, the window passes the
+    choice to the shell, and the shell adds the same flags the command line uses (install only)."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    html = open(os.path.join(root, "desktop", "ui", "index.html"), encoding="utf-8").read()
+    js = open(os.path.join(root, "desktop", "ui", "app.js"), encoding="utf-8").read()
+    rs = open(os.path.join(root, "desktop", "src-tauri", "src", "lib.rs"), encoding="utf-8").read()
+    ok('id="usb-net"' in html and 'value=""' in html and 'value="usb-net"' in html and 'value="usb-internet"' in html,
+       "start screen offers off, USB network and USB network + internet")
+    ok('usbNet: usbNet || null' in js and 'localStorage.getItem("usbNet")' in js and 'localStorage.setItem("usbNet"' in js,
+       "the window remembers and sends the USB network choice")
+    ok('usb_net: Option<String>' in rs and '"usb-net" => Some("--usb-net")' in rs
+       and '"usb-internet" => Some("--usb-internet")' in rs and 'if flow == "install"' in rs,
+       "the shell adds the flag to an install run and rejects unknown choices")
+
 
 def test_bundled_7zip_is_preferred():
     from hrpatch import installer as I

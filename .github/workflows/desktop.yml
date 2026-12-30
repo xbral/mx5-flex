@@ -1,8 +1,8 @@
-# Builds the MX5-flex desktop app for macOS (Apple Silicon + Intel) and Windows from ONE job
-# definition. Platform differences are limited to the matrix rows and three `if:` steps.
+# Builds the MX5-flex desktop app for macOS (Apple Silicon + Intel), Windows and Linux x86_64 from
+# ONE job definition. Platform differences are limited to the matrix rows and a few `if:` steps.
 #
-# Runs only when started by hand or on a `desktop-v*` tag. It uploads build artifacts; it does not
-# publish a release.
+# Runs only when started by hand or on a `desktop-v*` tag. A tag also publishes a GitHub Release
+# with the verified installers (.dmg, .exe, .deb, .rpm, .AppImage) and SHA256SUMS.
 #
 # For faster test runs while fixing one platform:
 #   * on a "-test" tag the built tools come from a cache, keyed on build-tools.sh (which pins every
@@ -38,6 +38,7 @@ jobs:
           - { name: macos-arm64, os: macos-15,       shell: bash }
           - { name: macos-x64,   os: macos-15-intel, shell: bash }
           - { name: windows-x64, os: windows-2022,   shell: bash }
+          - { name: linux-x64,   os: ubuntu-22.04,   shell: bash }
     runs-on: ${{ matrix.os }}
     name: ${{ matrix.name }}
     defaults:
@@ -61,6 +62,14 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
       - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev \
+            libssl-dev build-essential curl wget file patchelf libfuse2 \
+            autoconf automake libtool pkg-config gettext xz-utils
 
       # ---- bundled tools: the same script everywhere; on Windows it runs inside Cygwin
       # Test tags reuse the tools built by an earlier run with the same build-tools.sh (versions and
@@ -85,8 +94,8 @@ jobs:
         if: runner.os == 'Windows' && steps.toolcache.outputs.cache-hit != 'true'
         shell: C:\cygwin\bin\bash.exe --login -eo pipefail -o igncr '{0}'
         run: cd "$(cygpath -u "$GITHUB_WORKSPACE")" && bash desktop/tools/build-tools.sh
-      - name: Build bundled tools (macOS)
-        if: runner.os == 'macOS' && steps.toolcache.outputs.cache-hit != 'true'
+      - name: Build bundled tools (macOS and Linux)
+        if: runner.os != 'Windows' && steps.toolcache.outputs.cache-hit != 'true'
         run: bash desktop/tools/build-tools.sh
 
       # ---- every bundled part must load or run HERE, under the native Python that runs the engine
@@ -110,11 +119,15 @@ jobs:
       # WINDOWS_PART_SKIPS (tests/test_desktop.py) are left out: terminal-only behaviour, the MX5's
       # own shell scripts, and the terminal tool's fastboot program. Any other skip fails the job.
       - name: Unit tests
+        env:
+          # The probe script's `sort` and the tests' Python `sorted()` must agree on variable names.
+          LC_ALL: C
         run: |
           export PATH="$PWD/desktop/src-tauri/resources/tools:$PATH"
           rc=0
           python tests/test_roundtrip.py || rc=1
           python tests/test_desktop.py || rc=1
+          if [ "$RUNNER_OS" = "Linux" ]; then python tests/test_usb_net.py || rc=1; fi
           python tests/test_spaces.py || rc=1
           python tests/test_privacy.py || rc=1
           python tests/test_check.py || rc=1
@@ -232,6 +245,23 @@ jobs:
           $env:HRPATCH_FASTBOOT = "libusb"
           & $engine.FullName check-tools
           if ($LASTEXITCODE -ne 0) { throw "a part of the INSTALLED app does not load or run (status $LASTEXITCODE)" }
+      # ---- Linux: the .deb must install cleanly, carry the udev rule for the MX5's fastboot
+      # interface, and its installed engine + bundled tools must load and run. No fastboot program
+      # is needed: the installed app talks to the MX5 through its bundled libusb.
+      - name: The installed app's tools load and run (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          deb_rel=$(ls desktop/src-tauri/target/release/bundle/deb/*.deb | head -1)
+          test -n "$deb_rel" || { echo "no .deb installer was built"; exit 1; }
+          deb="$PWD/$deb_rel"
+          sudo apt-get install -y "$deb"
+          test -f /usr/lib/udev/rules.d/70-mx5-flex.rules
+          engine=$(find /usr/lib /usr/share /opt -type f -name mx5flex-engine 2>/dev/null | head -1)
+          test -n "$engine" || { echo "the installed app has no mx5flex-engine"; exit 1; }
+          resources=$(dirname "$(dirname "$engine")")
+          tools="$resources/tools"
+          test -x "$tools/libusb-1.0.so.0" || { echo "the installed app has no bundled libusb in $tools"; exit 1; }
+          HRPATCH_TOOLS_DIR="$tools" HRPATCH_FASTBOOT=libusb "$engine" check-tools
       # The tests or the smoke build failed above: the job fails HERE, before the installer is
       # uploaded, so a failing run never even holds an unverified installer.
       - name: Stop if anything above failed
@@ -239,8 +269,8 @@ jobs:
         run: |
           echo "failed earlier in this job: $FAILED_STEPS"
           exit 1
-      # NOT the download yet: an installer is only offered once `compare` has shown that all three
-      # platforms built the same file tree (the `publish` job). Until then it is held under a name
+      # NOT the download yet: an installer is only offered once `compare` has shown that every
+      # platform built the same file tree (the `publish` job). Until then it is held under a name
       # that says so, and the `discard` job deletes it when the run ends, whatever happened.
       - uses: actions/upload-artifact@v4
         with:
@@ -250,6 +280,9 @@ jobs:
           path: |
             desktop/src-tauri/target/release/bundle/dmg/*.dmg
             desktop/src-tauri/target/release/bundle/nsis/*.exe
+            desktop/src-tauri/target/release/bundle/deb/*.deb
+            desktop/src-tauri/target/release/bundle/rpm/*.rpm
+            desktop/src-tauri/target/release/bundle/appimage/*.AppImage
 
   # Images are not byte-identical between any two builds (docs/GATES.md), so compare what IS
   # meant to match: every file's path, type, mode, owner and content hash.
@@ -264,7 +297,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     env:
-      PLATFORMS: "macos-arm64 macos-x64 windows-x64"      # every row of the build matrix
+      PLATFORMS: "linux-x64 macos-arm64 macos-x64 windows-x64"      # every row of the build matrix
     steps:
       - uses: actions/checkout@v4          # for the pinned known-good firmware (hrpatch/knowngood.py)
       - uses: actions/download-artifact@v4
@@ -323,6 +356,36 @@ jobs:
         with: { name: MX5-flex-macos-x64, path: verified/unverified-macos-x64, if-no-files-found: error }
       - uses: actions/upload-artifact@v4
         with: { name: MX5-flex-windows-x64, path: verified/unverified-windows-x64, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        with: { name: MX5-flex-linux-x64, path: verified/unverified-linux-x64, if-no-files-found: error }
+
+  # A desktop-v* tag publishes the verified installers as a GitHub Release, with checksums.
+  release:
+    needs: publish
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: MX5-flex-*, path: verified }
+      - name: Collect installers and write checksums
+        run: |
+          mkdir -p out
+          find verified -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -print -exec cp {} out/ \;
+          (cd out && sha256sum * > SHA256SUMS)
+          ls -la out
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" out/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" out/* \
+              --title "MX5-flex ${GITHUB_REF_NAME#desktop-}" --generate-notes
+          fi
 
   # Whatever happened above (a failure or a cancel included), the held installers are deleted, so
   # an installer that was not compared can never be picked up from this run.

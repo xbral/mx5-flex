@@ -93,7 +93,8 @@ Nothing on your MX5 changes until you type FLASH."""
 # window's permission list (desktop/src-tauri/capabilities/default.json) allows exactly these.
 LINKS = {
     "headrushfx.com/downloads": "https://www.headrushfx.com/downloads",
-    "Adding your own sounds": "https://github.com/japes98/mx5-flex#adding-your-own-sounds",
+    "Adding your own sounds": "https://github.com/xbral/mx5-flex#adding-your-own-sounds",
+    "USB network guide": "https://github.com/xbral/mx5-flex/blob/main/docs/USB-NETWORK.md",
 }
 
 APP_FLOW_BUTTON = {"install": "Upgrade", "restore": "Revert",      # the start-screen buttons
@@ -1058,6 +1059,19 @@ USB_INTERNET_NOTICE = (
     "connection. EXPERIMENTAL: it has been tried on one MX5. If anything is wrong with",
     "it, install again without it. See docs/USB-NETWORK.md.",
 )
+USB_NET_NOTICE_APP = (
+    "Remote Editor over USB is on: this firmware also makes a network over the USB",
+    "cable, for the Remote Editor. EXPERIMENTAL: it has been tried on one MX5. If",
+    "anything is wrong with it, install again with Remote Editor over USB set to Off.",
+    "See the USB network guide.",
+)
+USB_INTERNET_NOTICE_APP = (
+    "Remote Editor over USB is on: this firmware also makes a network over the USB",
+    "cable, for the Remote Editor, and reaches the internet through your computer if",
+    "you share its connection. EXPERIMENTAL: it has been tried on one MX5. If anything",
+    "is wrong with it, install again with Remote Editor over USB set to Off.",
+    "See the USB network guide.",
+)
 
 
 def install(args):
@@ -1067,8 +1081,12 @@ def install(args):
         from . import stage1 as S1
         usb_net = S1.USB_INTERNET if "--usb-internet" in args else "--usb-net" in args
         if usb_net:
-            for line in USB_INTERNET_NOTICE if usb_net == S1.USB_INTERNET else USB_NET_NOTICE:
-                ui.say("  " + line)
+            if ui.in_app:
+                lines = USB_INTERNET_NOTICE_APP if usb_net == S1.USB_INTERNET else USB_NET_NOTICE_APP
+            else:
+                lines = USB_INTERNET_NOTICE if usb_net == S1.USB_INTERNET else USB_NET_NOTICE
+            for line in lines:
+                ui.say("  " + ui.linked(line))
             ui.say("")
 
         if not _confirm_headrush_updater_ran(ui):
@@ -1121,10 +1139,13 @@ def install(args):
         ui.say(ui.t("  To go back to the original firmware: ./mx5-flex restore",
                     "  To go back to the original firmware, choose Revert."))
         if usb_net:
-            ui.say(f"  Remote Editor over USB: {S1.USB_NET_URL} (first set up your computer, see")
-            ui.say("  docs/USB-NETWORK.md).")
+            ui.say(ui.t(f"  Remote Editor over USB: {S1.USB_NET_URL} (first set up your computer, see",
+                        f"  Remote Editor over USB: {S1.USB_NET_URL}. Set up your computer first:"))
+            ui.say(ui.t("  docs/USB-NETWORK.md).",
+                        "  see the USB network guide on the MX5-flex page on GitHub."))
         if usb_net == S1.USB_INTERNET:
-            ui.say("  Internet: share your computer's connection with the MX5, see the same page.")
+            ui.say(ui.t("  Internet: share your computer's connection with the MX5, see the same page.",
+                        "  Internet: share your computer's connection with the MX5, as described there."))
         return 0
     except (AppAbort, KeyboardInterrupt):
         return _on_abort(ui, "install")

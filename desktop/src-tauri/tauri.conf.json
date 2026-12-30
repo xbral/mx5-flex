@@ -28,7 +28,10 @@
     "active": true,
     "targets": [
       "dmg",
-      "nsis"
+      "nsis",
+      "deb",
+      "rpm",
+      "appimage"
     ],
     "icon": [
       "icons/32x32.png",
@@ -45,6 +48,29 @@
       "minimumSystemVersion": "11.0",
       "hardenedRuntime": true,
       "signingIdentity": "-"
+    },
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/lib/udev/rules.d/70-mx5-flex.rules": "linux/70-mx5-flex.rules"
+        },
+        "postInstallScript": "linux/udev-reload.sh",
+        "postRemoveScript": "linux/udev-reload.sh"
+      },
+      "rpm": {
+        "epoch": 0,
+        "release": "1",
+        "files": {
+          "/usr/lib/udev/rules.d/70-mx5-flex.rules": "linux/70-mx5-flex.rules"
+        },
+        "postInstallScript": "linux/udev-reload.sh",
+        "postRemoveScript": "linux/udev-reload.sh"
+      },
+      "appimage": {
+        "files": {
+          "/usr/share/mx5-flex/70-mx5-flex.rules": "linux/70-mx5-flex.rules"
+        }
+      }
     },
     "windows": {
       "nsis": {

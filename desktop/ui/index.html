@@ -32,6 +32,15 @@
       <span>Sound backups are saved to <b id="backup-dir-label">your home folder</b></span>
       <button id="choose-backup" class="link">Change…</button>
     </div>
+    <div class="option-row">
+      <label for="usb-net"><b>Remote Editor over USB</b> <em>(experimental)</em></label>
+      <select id="usb-net">
+        <option value="">Off</option>
+        <option value="usb-net">USB network</option>
+        <option value="usb-internet">USB network + internet</option>
+      </select>
+      <a class="link" href="#" data-url="https://github.com/xbral/mx5-flex/blob/main/docs/USB-NETWORK.md">Setup guide</a>
+    </div>
     <p class="fineprint">Trouble at the install step, or a new cable?
       <button class="link" data-flow="usb-test">Run the USB test</button>: about a minute, builds nothing, writes nothing.</p>
     <p class="risk">Unofficial, and at your own risk. Nothing on your MX5 changes until you confirm.</p>

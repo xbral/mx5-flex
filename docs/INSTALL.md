@@ -1,11 +1,11 @@
 # Installing MX5-flex, step by step
 
-This guide uses the **MX5-flex app** for Mac and Windows. It runs Flex Prime 5.2.0 on your
-HeadRush MX5, and you can go back to the original firmware at any time.
+This guide uses the **MX5-flex app** for Mac, Windows and Linux (x86_64). It runs Flex Prime 5.2.0
+on your HeadRush MX5, and you can go back to the original firmware at any time.
 
 > **Unofficial, and at your own risk.** MX5-flex is not made or supported by HeadRush or
 > inMusic. Please don't ask HeadRush for help with it;
-> [open an issue here](https://github.com/japes98/mx5-flex/issues) instead.
+> [open an issue here](https://github.com/xbral/mx5-flex/issues) instead.
 > **MX5 only:** don't use it on a Gigboard, Pedalboard or any other HeadRush pedal.
 
 <!-- Screenshots: Before adding one,
@@ -31,19 +31,20 @@ HeadRush MX5, and you can go back to the original firmware at any time.
   even if you think your MX5 is already on 2.7. This puts your MX5 in the exact state MX5-flex
   was tested from. It keeps your rigs and settings.
 - The MX5's **power supply** and a **USB cable**.
-- A **Mac** (Apple Silicon or Intel) or a **Windows PC** (64-bit), with about **7 GB of free
-  disk space**. The app needs it for a short time while it builds the firmware.
+- A **Mac** (Apple Silicon or Intel), a **Windows PC** (64-bit), or a **Linux PC** (x86_64), with
+  about **7 GB of free disk space**. The app needs it for a short time while it builds the firmware.
 - Plug the MX5 **straight into the computer**, not into a hub or dock. On a laptop, turn off
   **Low Power Mode** (Mac) or **battery saver** (Windows): the install is much slower with it on.
 - About **15 minutes on a Mac**. On Windows, allow **30 to 60 minutes**: building the firmware
-  is much slower there (see step 3).
+  is much slower there (see step 3). On Linux, it depends on the computer, usually closer to the
+  Mac time.
 
 You don't need to know any commands. The app does the work and tells you exactly what to do with
 the pedal.
 
 ## 2. Get the app
 
-**[Download the MX5-flex app](https://github.com/japes98/mx5-flex/releases)** from the newest
+**[Download the MX5-flex app](https://github.com/xbral/mx5-flex/releases)** from the newest
 release at the top of that page. Under **Assets**, choose the file for your computer:
 
 | Your computer | File to download |
@@ -51,6 +52,9 @@ release at the top of that page. Under **Assets**, choose the file for your comp
 | Mac with Apple Silicon (M1, M2, M3, M4…) | `MX5-flex_…_aarch64.dmg` |
 | Mac with an Intel processor | `MX5-flex_…_x64.dmg` |
 | Windows PC (64-bit) | `MX5-flex_…_x64-setup.exe` |
+| Linux x86_64 (Ubuntu/Debian) | `MX5-flex_…_amd64.deb` |
+| Linux x86_64 (Fedora/openSUSE) | `MX5-flex_…_x86_64.rpm` |
+| Linux x86_64 (any distribution) | `MX5-flex_…_amd64.AppImage` |
 
 Not sure which Mac you have? Apple menu → **About This Mac**: it says **Chip: Apple M…** or
 **Processor: Intel**.
@@ -97,6 +101,42 @@ Not sure which Mac you have? Apple menu → **About This Mac**: it says **Chip: 
 
    <img src="images/win-03-setup.png" alt="MX5-flex Setup" width="400">
 
+### On Linux (x86_64)
+
+**Debian/Ubuntu (`.deb`):**
+
+```sh
+sudo apt install ./MX5-flex_…_amd64.deb
+```
+
+**Fedora/openSUSE (`.rpm`):**
+
+```sh
+sudo dnf install ./MX5-flex_…_x86_64.rpm
+```
+
+**AppImage (any distribution):**
+
+```sh
+chmod +x MX5-flex_…_amd64.AppImage
+./MX5-flex_…_amd64.AppImage
+```
+
+The `.deb` and `.rpm` packages install and reload a udev rule for the MX5's USB fastboot interface,
+so the app can talk to the MX5 through its bundled libusb without root and without installing a
+`fastboot` program. For the AppImage, install that rule once yourself (Ubuntu/Debian example; on
+other distributions use the equivalent udev rules folder):
+
+```sh
+./MX5-flex_…_amd64.AppImage --appimage-extract usr/share/mx5-flex/70-mx5-flex.rules
+sudo install -m 644 squashfs-root/usr/share/mx5-flex/70-mx5-flex.rules /usr/lib/udev/rules.d/
+rm -rf squashfs-root
+sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=usb
+```
+
+The AppImage needs FUSE 2 to run. On a distribution without it, extract it once and run the
+extracted binary instead.
+
 ## 3. Get the two HeadRush updaters
 
 MX5-flex doesn't include any HeadRush firmware. It builds the firmware on your computer from
@@ -123,6 +163,12 @@ HeadRush's own updaters, which you download from HeadRush.
 Open MX5-flex and click **Upgrade**.
 
 <img src="images/app-01-start.png" alt="Start screen" width="700">
+
+On the start screen you can also turn on **Remote Editor over USB** (experimental, off by
+default): choose **USB network** to open Flex's Remote Editor in a browser over the USB cable, or
+**USB network + internet** to also reach HeadRush Cloud and TONE3000 through your computer. It is
+the same option as `--usb-net` / `--usb-internet` in the command-line tool; the computer setup and
+what has been tried so far are in [USB-NETWORK.md](USB-NETWORK.md).
 
 ### Before you start: run HeadRush's own updater
 
@@ -261,7 +307,7 @@ When the report is in, the app shows the results, including a line such as
 - **Install Flex Prime** (only offered when every part passed),
 - **go back to the original firmware** (about a minute), or
 - **Save report to share**: one file with the report and the app's log, with your user name and
-  any serial numbers removed. Attach it if you [open an issue](https://github.com/japes98/mx5-flex/issues).
+  any serial numbers removed. Attach it if you [open an issue](https://github.com/xbral/mx5-flex/issues).
 
 **What you may see during the test:**
 
@@ -276,7 +322,7 @@ When the report is in, the app shows the results, including a line such as
 ## 8. If something goes wrong
 
 **Everything you need to know is on the screen.** Every message also saves a log; click
-**Show log file** to find it, and attach it if you [open an issue](https://github.com/japes98/mx5-flex/issues).
+**Show log file** to find it, and attach it if you [open an issue](https://github.com/xbral/mx5-flex/issues).
 
 | What you see | What to do |
 |---|---|
