@@ -20,8 +20,8 @@ cannot make it send those.
 Not yet proven on a real MX5. Default transport remains Google's fastboot (hostos.fastboot_backend).
 """
 from __future__ import annotations
-import ctypes, os, re, threading, time
-from ctypes import (POINTER, Structure, byref, c_char_p, c_int, c_ssize_t, c_ubyte, c_uint,
+import ctypes, os, re, sys, threading, time
+from ctypes import (POINTER, Structure, Union, byref, c_char_p, c_int, c_ssize_t, c_ubyte, c_uint,
                     c_uint8, c_uint16, c_void_p)
 
 from . import hostos
@@ -591,6 +591,17 @@ class _Version(Structure):
     _fields_ = [("major", c_uint16), ("minor", c_uint16), ("micro", c_uint16), ("nano", c_uint16),
                 ("rc", c_char_p), ("describe", c_char_p)]
 
+
+class _InitOptionValue(Union):
+    _fields_ = [("ival", c_int), ("log_cbval", c_void_p)]
+
+
+class _InitOption(Structure):
+    _fields_ = [("option", c_int), ("value", _InitOptionValue)]
+
+
+LIBUSB_OPTION_NO_DEVICE_DISCOVERY = 2
+
 _LOG_CB = ctypes.CFUNCTYPE(None, c_void_p, c_int, c_char_p)
 
 
@@ -724,11 +735,40 @@ class _Usb:
     def __init__(self):
         self.lib = _load_libusb()
         self.ctx = c_void_p()
+        self.no_discovery = False
         rc = self.lib.libusb_init(byref(self.ctx))
+        if rc != 0:
+            rc = self._start_without_discovery(rc)
         if rc != 0:
             raise TransportError(f"libusb loaded but could not start (libusb_init returned {rc}"
                                  f"{_error_name(self.lib, rc)})")
         self._refs = []
+
+    def _start_without_discovery(self, rc):
+        """Headless Linux CI runners have no USB bus and may block libusb's netlink hotplug
+        monitor, making libusb_init return -99. Starting the same bundled library with
+        LIBUSB_OPTION_NO_DEVICE_DISCOVERY still proves it loads and initialises there. Normal
+        computers (and every real flow) use the ordinary discovery context above."""
+        if hostos.IS_WINDOWS or hostos.IS_MAC or rc != -99:
+            return rc
+        init_ctx = getattr(self.lib, "libusb_init_context", None)
+        if init_ctx is None:
+            return rc
+        init_ctx.argtypes = [POINTER(c_void_p), POINTER(_InitOption), c_int]
+        init_ctx.restype = c_int
+        opt = _InitOption()
+        opt.option = LIBUSB_OPTION_NO_DEVICE_DISCOVERY
+        opt.value.ival = 0
+        ctx2 = c_void_p()
+        try:
+            rc2 = init_ctx(byref(ctx2), byref(opt), 1)
+        except Exception:
+            return rc
+        if rc2 == 0:
+            self.ctx = ctx2
+            self.no_discovery = True
+            return 0
+        return rc
 
     def forget(self):
         """Give back the device references of the last find(). Bounded: it takes libusb's device

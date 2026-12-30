@@ -111,6 +111,9 @@ jobs:
         run: |
           ls -la desktop/src-tauri/resources/tools
           if [ "$RUNNER_OS" = "Windows" ]; then icacls 'desktop\src-tauri\resources\tools\libusb-1.0.dll' || true; fi
+          # Headless Linux runners may have no /dev/bus/usb; libusb needs the directory to exist
+          # before it can initialise without device discovery (see fastboot_usb._Usb).
+          if [ "$RUNNER_OS" = "Linux" ]; then sudo mkdir -p /dev/bus/usb/001; fi
           python -m hrpatch check-tools
 
       # ---- engine: tests, freeze, then the no-pedal smoke test with ONLY the bundled tools

@@ -2067,6 +2067,35 @@ def test_libusb_debug_level_is_set_without_the_variadic_call_and_never_gets_in_t
 
 
 # --------------------------------------------------------------------------- no libusb call may hang the flow
+def test_libusb_on_headless_linux_starts_without_device_discovery():
+    """Headless CI Linux has no USB bus and libusb_init returns -99; the same bundled libusb
+    must still start with LIBUSB_OPTION_NO_DEVICE_DISCOVERY so check-tools can prove it loads."""
+    import ctypes, types
+    saved = (F._load_libusb, H.IS_WINDOWS, H.IS_MAC)
+    calls = []
+    def init_ctx(ctx, opts, n):
+        o = ctypes.cast(opts, ctypes.POINTER(F._InitOption)).contents
+        calls.append((o.option, o.value.ival, n))
+        return 0
+    lib = types.SimpleNamespace(libusb_init=lambda ctx: -99, libusb_init_context=init_ctx,
+                                libusb_error_name=lambda rc: b"LIBUSB_ERROR_OTHER")
+    bad = types.SimpleNamespace(libusb_init=lambda ctx: -99,
+                                libusb_error_name=lambda rc: b"LIBUSB_ERROR_OTHER")
+    try:
+        H.IS_WINDOWS = H.IS_MAC = False
+        F._load_libusb = lambda: lib
+        usb = F._Usb()
+        ok(usb.no_discovery and calls == [(F.LIBUSB_OPTION_NO_DEVICE_DISCOVERY, 0, 1)],
+           f"libusb_init_context was used without device discovery: {calls}")
+        F._load_libusb = lambda: bad
+        try:
+            F._Usb(); ok(False, "a libusb without init_context must still fail")
+        except F.TransportError as e:
+            ok("libusb_init returned -99" in str(e), f"original reason kept: {e}")
+    finally:
+        F._load_libusb, H.IS_WINDOWS, H.IS_MAC = saved
+
+
 def test_one_libusb_context_per_process_and_no_libusb_call_can_hang_the_flow():
     """Found on a Mac: the MX5 was written and restarting, and libusb_exit deadlocked inside libusb
     against its own hotplug thread (the device was detaching). The engine hung for good."""
