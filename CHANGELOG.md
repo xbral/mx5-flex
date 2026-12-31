@@ -3,7 +3,7 @@
 Unofficial. Tested on one HeadRush MX5. Nothing is flashed, pushed or published by
 the toolkit — you do those steps yourself.
 
-## Unreleased
+## Desktop v0.2.0
 - **HeadRush Cloud and TONE3000 on Windows (`--usb-internet`).** For the USB network + internet
   firmware, the generated Windows setup script now also turns on IPv4 forwarding on the `UsbNcm`
   and internet adapters and shares the connection: it creates the `MX5-USB-Internet` Windows NAT

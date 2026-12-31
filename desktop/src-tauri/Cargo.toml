@@ -1,6 +1,6 @@
 [package]
 name = "mx5-flex-desktop"
-version = "0.1.0"
+version = "0.2.0"
 description = "MX5-flex installer"
 edition = "2021"
 license = "GPL-3.0-only"
