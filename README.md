@@ -342,9 +342,28 @@ NetworkManager (Ubuntu, Fedora), run:
 nmcli connection add type ethernet con-name mx5-usb ifname '*' ethernet.mac-address 02:4D:58:35:00:02 ipv4.method manual ipv4.addresses 10.77.7.2/24 ipv4.never-default yes ipv6.method disabled
 ```
 
-To remove that setup: `nmcli connection delete mx5-usb`. On a Mac, set the same address in
-System Settings > Network > "MX5 USB network" > Details > TCP/IP > Manually. Windows has no
-built-in driver for this kind of USB network card. Optionally, add
+To remove that setup: `nmcli connection delete mx5-usb`. On a Mac, the built-in NCM driver handles
+the card; set the same address in System Settings > Network > "MX5 USB network" > Details >
+TCP/IP > Manually. On Windows 11, the
+card (CDC NCM) uses the built-in driver and appears as **UsbNcm Host Device**; in PowerShell as
+Administrator, run:
+
+```powershell
+$usb = Get-NetAdapter -InterfaceDescription "*UsbNcm*"
+Set-NetIPInterface -InterfaceIndex $usb.ifIndex -AddressFamily IPv4 -Dhcp Disabled
+New-NetIPAddress -InterfaceIndex $usb.ifIndex -IPAddress 10.77.7.2 -PrefixLength 24
+```
+
+At the end of a USB-network install on Windows, the tool also saves these commands as
+`MX5 USB network.ps1` on your Desktop (or home folder) with a button in the app to show it, and
+starts it automatically: accept the Windows Administrator prompt and it waits for the **UsbNcm
+Host Device** adapter, sets the address, and takes `-Undo` to remove it. If the prompt is cancelled
+or the MX5 is still restarting, run the saved script as Administrator when the MX5 is ready.
+With `--usb-internet` the script also turns on IPv4 forwarding and shares the connection: it uses
+a Windows NAT rule (`New-NetNat`, prefix `10.77.7.0/24`) when available, or falls back to Windows
+Internet Connection Sharing with its scope set to `10.77.7.2` when `Get-NetNat` reports **Invalid
+class** / *Classe inválida* (no Hyper-V). (Windows 10 and earlier do not bind this card
+automatically.) Optionally, add
 
 ```sh
 echo '10.77.7.1 headrushprime.local' | sudo tee -a /etc/hosts
@@ -368,29 +387,35 @@ by itself. To switch the network off without reinstalling, put an empty file nam
 on again.
 
 **With `--usb-internet`:** the pedal sends everything that is not for the computer itself to
-`10.77.7.2`, and asks that address for names. Nothing gets out until the computer shares its
-connection. On Linux with NetworkManager, after the setup above, run:
+`10.77.7.2`, and looks up names with public DNS servers (`1.1.1.1`, `8.8.8.8`) through that
+gateway. Nothing gets out until the computer forwards and shares its connection. On Linux with
+NetworkManager, after the setup above, run:
 
 ```sh
 nmcli connection modify mx5-usb ipv4.method shared
 nmcli connection up mx5-usb
 ```
 
-To stop sharing, set `ipv4.method manual` and run the second command again. Mac and Windows
-connection sharing are not documented yet. Pages on the MX5's own screen that ask for Wi-Fi
-may still ask for it, and the pedal's online firmware update should not be used (the part
+To stop sharing, set `ipv4.method manual` and run the second command again. On Windows 11 the
+generated script does this automatically: it enables IPv4 forwarding on the `UsbNcm` adapter and
+on the adapter with the default route, and adds the `MX5-USB-Internet` NAT rule for `10.77.7.0/24`
+or, if Windows NAT is unavailable (`Get-NetNat`: Invalid class), enables Internet Connection
+Sharing with its scope set to `10.77.7.2`. On a Mac, connection sharing is not documented yet. Pages on the MX5's own screen that ask for
+Wi-Fi may still ask for it, and the pedal's online firmware update should not be used (the part
 that would write it is disabled). HeadRush's servers will see a Flex Prime and may receive
 reports or content requests from it; how they treat an MX5 running Flex is not known.
 
 **Tried on one MX5 with Linux:** the network comes up by itself, the editor opens by address
 and by name and shows the current rig, rigs can be made, changed and saved, and the network
 comes back after USB Transfer. With `--usb-internet`: the pedal sets its own clock, loads
-HeadRush Cloud's public list and signs in to TONE3000 from the editor.
+HeadRush Cloud's public list and signs in to TONE3000 from the editor. That version used CDC
+ECM. The card now uses CDC NCM (supported by Linux, macOS and Windows 11); the NCM card and
+Remote Editor have been tried on Windows 11, and Windows internet sharing still needs trying.
 
-**Not tried on a pedal yet:** the hand-over to USB Audio, the `usb-network-off.txt` file,
-Cloud sign-in and downloads, a Mac, and the revised az01b board. See
-[docs/USB-NETWORK.md](docs/USB-NETWORK.md) for full setup, troubleshooting, Docker firewall
-rules and exactly what changes in the firmware.
+**Not tried on a pedal yet:** the CDC NCM card on a Mac, Windows internet sharing, the
+hand-over to USB Audio, the `usb-network-off.txt` file, Cloud sign-in and downloads, a Mac,
+and the revised az01b board. See [docs/USB-NETWORK.md](docs/USB-NETWORK.md) for full setup,
+troubleshooting, Docker firewall rules and exactly what changes in the firmware.
 
 ## Advanced
 

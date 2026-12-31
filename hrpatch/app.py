@@ -1192,6 +1192,12 @@ def install(args):
         if usb_net == S1.USB_INTERNET:
             ui.say(ui.t("  Internet: share your computer's connection with the MX5, see the same page.",
                         "  Internet: share your computer's connection with the MX5, as described there."))
+        if usb_net:
+            if usb_net != S1.USB_INTERNET:
+                ui.say(ui.t("  HeadRush Cloud and TONE3000 need the --usb-internet install option.",
+                            "  HeadRush Cloud and TONE3000 need the USB network + internet install option."))
+            from . import usb_net_host
+            usb_net_host.save_windows_script(ui, args, usb_net)
         return 0
     except (AppAbort, KeyboardInterrupt):
         return _on_abort(ui, "install")

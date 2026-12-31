@@ -1,7 +1,9 @@
 # Remote Editor over USB (optional, experimental)
 
-> **Works on one MX5** (2026-12-26, original az01 board, with a computer running Ubuntu 26.04). It is
+> **Tried on one MX5** (2026-12-26, original az01 board, with a computer running Ubuntu 26.04). It is
 > still experimental, and off unless you ask for it. See [What has been tried](#what-has-been-tried).
+> The USB network card uses CDC NCM (tested with the Remote Editor on Windows 11 and Linux); a Mac
+> and Windows internet sharing have not been tried on a pedal yet.
 
 Flex Prime's Remote Editor is a web page served by the pedal itself. On a Flex Prime you reach it
 over Wi-Fi. The MX5 has no Wi-Fi, but the Flex kernel can make a network over the USB cable. This
@@ -48,8 +50,35 @@ echo '10.77.7.1 headrushprime.local' | sudo tee -a /etc/hosts
 Then <http://headrushprime.local> works too. Type the `http://` the first time, or the browser may
 search for it instead. To undo it, delete that line from `/etc/hosts`.
 
-**Mac:** System Settings > Network > "MX5 USB network" > Details > TCP/IP > Manually, with the
-address above. **Windows:** it has no built-in driver for this kind of USB network card.
+**Mac:** macOS has a built-in CDC NCM driver, so no driver is needed. Go to System Settings >
+Network > "MX5 USB network" > Details > TCP/IP > Manually, with the address above.
+
+**Windows 11** has a built-in driver for this card (CDC NCM; the adapter is called **UsbNcm Host
+Device**). Windows 10 and earlier do not bind it automatically. Connect the MX5, then in PowerShell
+as Administrator give the adapter the fixed address (no gateway or DNS):
+
+```powershell
+$usb = Get-NetAdapter -InterfaceDescription "*UsbNcm*"
+Set-NetIPInterface -InterfaceIndex $usb.ifIndex -AddressFamily IPv4 -Dhcp Disabled
+New-NetIPAddress -InterfaceIndex $usb.ifIndex -IPAddress 10.77.7.2 -PrefixLength 24
+```
+
+To remove the address again:
+
+```powershell
+$usb = Get-NetAdapter -InterfaceDescription "*UsbNcm*"
+Remove-NetIPAddress -InterfaceIndex $usb.ifIndex -IPAddress 10.77.7.2 -Confirm:$false
+Set-NetIPInterface -InterfaceIndex $usb.ifIndex -AddressFamily IPv4 -Dhcp Enabled
+```
+
+At the end of a USB-network install on Windows, MX5-flex saves these steps as
+**MX5 USB network.ps1** on your Desktop (or home folder), shows a **Show the network script**
+button in the app, and starts it automatically: Windows asks for Administrator permission
+("Do you want to allow this app to make changes?"), and the script waits up to 90 seconds for
+the **UsbNcm Host Device** adapter and sets the address. If you cancel that prompt, or the MX5 is
+still restarting or its Global Settings are not ready, run the saved script as Administrator
+(right-click it and choose **Run with PowerShell**) once the MX5 is ready. Run it again with
+`-Undo` to remove the address.
 
 ## Use
 
@@ -73,8 +102,9 @@ drive (USB Transfer). Delete the file to switch it on again.
 ./mx5-flex install --usb-internet
 ```
 
-This firmware sends everything that is not for the computer itself to `10.77.7.2`, and asks that address
-for names. Nothing gets out until the computer shares its connection, so the computer is the switch.
+This firmware sends everything that is not for the computer itself to `10.77.7.2`, and looks up
+names with public DNS servers (`1.1.1.1`, `8.8.8.8`) through that gateway. Nothing gets out until the
+computer forwards and shares its connection, so the computer is the switch.
 
 **Linux with NetworkManager.** With the `mx5-usb` connection from above, share the connection:
 
@@ -105,7 +135,35 @@ sudo iptables -I DOCKER-USER -o enx024d58350002 -m conntrack --ctstate RELATED,E
 `enx024d58350002` is the usual name of the MX5's network card; `ip -br addr` shows the name on yours.
 The same commands with `-D` instead of `-I` take the rules away.
 
-**Mac and Windows:** no instructions yet. Their own sharing functions use other addresses.
+**Windows 11.** Install with **USB network + internet** (`--usb-internet`). At the end of the
+install the generated **MX5 USB network.ps1** sets `10.77.7.2/24`, turns on IPv4 forwarding on the
+`UsbNcm` adapter and the internet adapter, and shares the connection with the pedal. It uses
+Windows NAT (`New-NetNat`, internal prefix `10.77.7.0/24`) when the `MSFT_NetNat` class is available
+(usually with Hyper-V enabled). When it is not (Windows reports **Invalid class** / *Classe
+inválida* on `Get-NetNat`), the script falls back to **Internet Connection Sharing** (ICS): it saves
+the current ICS `ScopeAddress` / `ScopeAddressBackup` registry values, sets them to `10.77.7.2` so
+the shared adapter keeps the address the pedal expects, and enables sharing from the internet
+adapter to the `UsbNcm` adapter. Any other ICS
+sharing on the PC is turned off while this is on. Accept the Administrator prompt; the pedal reaches
+`1.1.1.1` and `8.8.8.8` through the computer, so no DNS server is needed there. If the prompt was
+cancelled, run the saved script as Administrator once the MX5 has restarted; `-Undo` disables
+sharing, restores the saved ICS scope, and removes the address, forwarding and the NAT rule.
+
+If the script reports **internet sharing could not be turned on**, run it from an Administrator
+PowerShell to see the error. To do the Windows NAT setup by hand (only where `Get-NetNat` works):
+
+```powershell
+$usb = Get-NetAdapter -InterfaceDescription "*UsbNcm*"
+$route = Get-NetRoute -AddressFamily IPv4 -DestinationPrefix "0.0.0.0/0" |
+    Where-Object { $_.NextHop -ne "0.0.0.0" -and $_.InterfaceIndex -ne $usb.ifIndex } |
+    Sort-Object { $_.RouteMetric + $_.InterfaceMetric } | Select-Object -First 1
+$internet = Get-NetAdapter -InterfaceIndex $route.InterfaceIndex
+Set-NetIPInterface -InterfaceIndex $usb.ifIndex -AddressFamily IPv4 -Forwarding Enabled
+Set-NetIPInterface -InterfaceIndex $internet.ifIndex -AddressFamily IPv4 -Forwarding Enabled
+New-NetNat -Name "MX5-USB-Internet" -InternalIPInterfaceAddressPrefix "10.77.7.0/24"
+```
+
+**Mac:** no instructions yet. Its own Internet Sharing function uses its own address range.
 
 What to expect:
 
@@ -122,7 +180,8 @@ What to expect:
 
 On one MX5, over the USB cable, with Linux:
 
-- The network comes up by itself, and the computer connects to it by itself.
+- The network comes up by itself, and the computer connects to it by itself. (That version used CDC
+  ECM.)
 - The Remote Editor opens by address and by name, and shows the pedal's current rig with its blocks.
 - Making, changing and saving rigs, through the same interface on the pedal that the editor's page uses.
 - USB Transfer: the network goes away while it is open, and comes back by itself afterwards.
@@ -131,6 +190,9 @@ On one MX5, over the USB cable, with Linux:
 
 Not tried on a pedal yet (please report how it goes):
 
+- The CDC NCM card (`ncm.usb0`) on a Mac, and internet sharing on Windows 11 and a Mac. The version
+  tried with Linux above used CDC ECM; the NCM card and Remote Editor have since been tried on
+  Windows 11 (`UsbNcm Host Device`).
 - The network going away for USB Audio and coming back afterwards, and the `usb-network-off.txt` file.
   These are only tested on a computer, against a made-up USB port (`tests/test_usb_net.py`).
 - Signing in to HeadRush Cloud, and downloading from or uploading to either service.
@@ -144,20 +206,37 @@ The editor's Cloud page needs the internet, which the MX5 does not have with `--
 |---|---|
 | Added | `/usr/local/sbin/az01-usb-net.sh`, `az01-usb-net.service` and its enable link |
 | Changed | one line at the top of Flex's `usb-otg-audio-start.sh` and `setup-mass-storage.sh`, so the network lets go of the port before Flex takes it |
-| With `--usb-internet` | one more line in the service: the computer's address, as the way out |
+| With `--usb-internet` | one more line in the service: the computer's address (`10.77.7.2`) as the way out; names use `1.1.1.1` and `8.8.8.8` through it |
 | Removed | the enable link of Flex's SSH server. It accepts HeadRush's own certificates; without a network nobody could reach it, and with one it should not be there |
 
-The bootloader is not touched, and the Flex app itself is not modified. The page has no password
+The network card is a CDC NCM gadget (`functions/ncm.usb0`), with the fixed addresses
+`02:4d:58:35:00:01` (pedal) and `02:4d:58:35:00:02` (computer). The bootloader is not touched, and
+the Flex app itself is not modified. The page has no password
 unless you turn on "Authorize with PIN" in HeadRush Remote; only the computer on the cable can reach
 it. Sharing that computer's internet connection does not change this: it lets the pedal out, not others in.
 
 ## If it does not work
 
 - `ping 10.77.7.1` answers, but no page: the network is fine. Check HeadRush Remote on the MX5.
-- No answer: check that USB Audio is off, then `ip addr` on the computer. A network card with the
-  address `02:4d:58:35:00:02` must be there. If it is not, the pedal did not make the network.
-- The editor works, but Cloud does not: check that the computer shares its connection
-  (`nmcli -g ipv4.method connection show mx5-usb` must say `shared`), and the Docker rules above.
+- **Windows:** if Device Manager shows **CDC ECM** with an error (code 28), the pedal still has the
+  earlier ECM firmware. Windows cannot use CDC ECM; rebuild and install the firmware with the USB
+  network option again, and the card becomes **UsbNcm Host Device**.
+- No answer: check that USB Audio is off, then `ip addr` on the computer (on Windows,
+  `Get-NetAdapter -InterfaceDescription "*UsbNcm*"` and `Get-NetIPAddress`). A network card with the
+  address `02:4d:58:35:00:02` must be there, with `10.77.7.2` on it. If it is not, the pedal did not
+  make the network (or, on Windows, the adapter has no address yet).
+- The editor works, but Cloud says it cannot get the login code / check the network: HeadRush
+  Cloud needs the **USB network + internet** firmware (`--usb-internet`), not `--usb-net` alone.
+  On Linux check that the computer shares its connection (`nmcli -g ipv4.method connection show
+  mx5-usb` must say `shared`) and the Docker rules above. On Windows reinstall with **USB network +
+  internet** and accept the Administrator prompt; check
+  `Get-NetIPInterface -AddressFamily IPv4 | Format-Table InterfaceAlias,Forwarding` (the `UsbNcm`
+  adapter and the internet adapter must say `Enabled`). `Get-NetNat -Name MX5-USB-Internet` only
+  works when Windows NAT is available; if `Get-NetNat` says **Invalid class** / *Classe inválida*,
+  the script uses Internet Connection Sharing instead. Check `Get-NetIPAddress -InterfaceAlias
+  "Ethernet 2"` (the UsbNcm adapter) shows `10.77.7.2`, and `Get-Service SharedAccess` is Running.
+  If the script says internet sharing could not be turned on, run the saved script from an
+  Administrator PowerShell to see why.
 - `./mx5-flex diagnose` shows what went wrong in earlier Flex starts: look for `az01-usb-net` and
   "Failed" under "key lines of the whole start". (A network that came up without trouble is not
   listed.) The test replaces the firmware, so install again afterwards.

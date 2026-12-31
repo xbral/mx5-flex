@@ -215,12 +215,15 @@ second copy it builds from scratch. You don't need to do anything.
 | Computer | Building + checking |
 |---|---|
 | Mac with Apple Silicon | about 2 minutes |
-| Windows on a recent PC | about 30 minutes |
-| Windows on an older PC (10+ years) | about 50 minutes |
+| Windows on a recent PC | about 5–10 minutes |
+| Windows on an older PC (10+ years) | about 10–20 minutes |
 
-On Windows it's much slower than on a Mac, mainly because Windows checks every file the app
-writes. The progress bar keeps moving and the timer keeps counting while it works. Leave it
-running, and don't let the computer go to sleep.
+On Windows it is slower than on a Mac mainly because the file-by-file checks write and hash
+thousands of temporary files (and Windows scans each one). Older versions also started a separate
+`debugfs` process for every directory, which could make this step take 30–60 minutes; the metadata
+walks now run one batched `debugfs` per directory level, so the build completes in a few minutes
+instead of appearing stuck. The progress bar keeps moving and the timer keeps counting while it
+works. Leave it running, and don't let the computer go to sleep.
 
 <img src="images/app-05-building.png" alt="Building and checking" width="700">
 

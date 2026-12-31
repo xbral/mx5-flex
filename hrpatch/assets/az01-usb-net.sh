@@ -16,7 +16,8 @@
 # The network: this side is ADDR; the computer needs a fixed address in the same range (there is no
 # DHCP server in the firmware). No IPv6. Nothing is written to the storage. No way out of the cable
 # either, except in a firmware installed with --usb-internet: its service sets GW, the computer's
-# address, and the MX5 then uses that computer as its way to the internet and for looking up names.
+# address, and the MX5 then uses that computer as its way to the internet. Names are looked up with
+# public DNS servers through that way out, so the computer needs no DNS server of its own.
 # Whether anything gets out is up to the computer: it has to share its connection.
 #
 # Switch it off without reinstalling: put a file named usb-network-off.txt on the HeadRush drive.
@@ -30,6 +31,8 @@ OFF_FILE="${AZ01_USB_NET_OFF:-/data/Evil/usb_mnt/usb-network-off.txt}"
 IPV6_CONF="${AZ01_IPV6_CONF:-/proc/sys/net/ipv6/conf}"
 ADDR="${AZ01_USB_NET_ADDR:-10.77.7.1/24}"
 GW="${AZ01_USB_NET_GW:-}"                            # empty: no internet
+DNS1="${AZ01_USB_NET_DNS1:-1.1.1.1}"                # public resolvers, reached through GW
+DNS2="${AZ01_USB_NET_DNS2:-8.8.8.8}"
 POLL="${AZ01_USB_NET_POLL:-3}"                       # seconds between two looks
 HOLD="${AZ01_USB_NET_HOLD:-5}"                       # looks to stay away after an app-begin
 PAUSE="${AZ01_USB_NET_PAUSE:-40}"                    # looks to stay away after 3 failures
@@ -41,6 +44,9 @@ LOCK="$RUN/az01-usb-net.lock"
 # Fixed, locally administered addresses: the computer always sees the same network card.
 MAC_MX5=02:4d:58:35:00:01
 MAC_HOST=02:4d:58:35:00:02
+# CDC NCM: Windows 11 has an in-box driver for it (UsbNcm), while CDC ECM has no Windows driver.
+# Linux (cdc_ncm) and macOS support NCM too.
+USB_NET_FUNC=ncm.usb0
 
 hold=0
 fails=0
@@ -73,7 +79,7 @@ release() {
 
 # The gadget is made once and then only bound and released, so letting go is a single write.
 make_gadget() {
-    [ -L "$G/configs/c.1/ecm.usb0" ] && return 0
+    [ -L "$G/configs/c.1/$USB_NET_FUNC" ] && return 0
     mkdir -p "$G" && (
         cd "$G" &&
         echo 0x1d6b > idVendor &&
@@ -84,17 +90,17 @@ make_gadget() {
         mkdir -p configs/c.1/strings/0x409 &&
         echo 'USB network' > configs/c.1/strings/0x409/configuration &&
         echo 100 > configs/c.1/MaxPower &&
-        mkdir -p functions/ecm.usb0 &&
-        echo "$MAC_MX5" > functions/ecm.usb0/dev_addr &&
-        echo "$MAC_HOST" > functions/ecm.usb0/host_addr &&
-        ln -s functions/ecm.usb0 configs/c.1
+        mkdir -p "functions/$USB_NET_FUNC" &&
+        echo "$MAC_MX5" > "functions/$USB_NET_FUNC/dev_addr" &&
+        echo "$MAC_HOST" > "functions/$USB_NET_FUNC/host_addr" &&
+        ln -s "functions/$USB_NET_FUNC" configs/c.1
     ) 2>/dev/null
 }
 
 # The kernel drops the route with the address, so both are set again every time the network comes up.
 # If this fails the network stays up: the editor does not need the internet.
 way_out() {
-    if ip route replace default via "$GW" dev "$ifname" 2>/dev/null && resolvectl dns "$ifname" "$GW" 2>/dev/null; then
+    if ip route replace default via "$GW" dev "$ifname" 2>/dev/null && resolvectl dns "$ifname" "$DNS1" "$DNS2" 2>/dev/null; then
         log "internet: through $GW, if that computer shares its connection"
     else
         log "Failed: could not set up the way to the internet through $GW"
@@ -107,7 +113,7 @@ bring_up() {
     holds_port "$G" || { log "Failed: could not take the USB port"; return 1; }
     # the kernel gives the interface its name when the gadget takes the port
     ifname=
-    read -r ifname 2>/dev/null < "$G/functions/ecm.usb0/ifname"
+    read -r ifname 2>/dev/null < "$G/functions/$USB_NET_FUNC/ifname"
     case "$ifname" in
         ''|*[!a-zA-Z0-9]*) log "Failed: the USB network has no usable interface name ('$ifname')"; release; return 1 ;;
     esac

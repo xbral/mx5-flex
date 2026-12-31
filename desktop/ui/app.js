@@ -166,7 +166,8 @@ function onSay(text, spans) {
 function onFile(ev) {
   if (!ev.path) return;
   const line = addLine("", null, "saved");
-  line.append(button(ev.what === "report" ? "Show the report file" : "Show the file", "ghost", () => bridge.reveal(ev.path)));
+  const labels = { report: "Show the report file", network: "Show the network script" };
+  line.append(button(labels[ev.what] || "Show the file", "ghost", () => bridge.reveal(ev.path)));
   stick();
 }
 

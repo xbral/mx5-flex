@@ -4,6 +4,36 @@ Unofficial. Tested on one HeadRush MX5. Nothing is flashed, pushed or published 
 the toolkit — you do those steps yourself.
 
 ## Unreleased
+- **HeadRush Cloud and TONE3000 on Windows (`--usb-internet`).** For the USB network + internet
+  firmware, the generated Windows setup script now also turns on IPv4 forwarding on the `UsbNcm`
+  and internet adapters and shares the connection: it creates the `MX5-USB-Internet` Windows NAT
+  rule (`New-NetNat`) when `MSFT_NetNat` is available, and otherwise falls back to Internet
+  Connection Sharing (ICS) with its scope temporarily set to `10.77.7.2` (so the shared adapter
+  keeps the address the pedal expects). `-Undo` disables sharing and restores the original ICS
+  scope. The pedal now sets public DNS servers (`1.1.1.1`, `8.8.8.8`) through the `10.77.7.2`
+  gateway instead of asking the computer for names, so Windows needs no DNS server; Linux
+  NetworkManager shared mode still works. A local-only `--usb-net` install now says that HeadRush
+  Cloud needs the USB network + internet option. Rebuild and reinstall the firmware to get the
+  public DNS change.
+- **Windows builds no longer take tens of minutes.** The metadata and hardlink walks now run one
+  batched `debugfs -f` per directory level (`slim.walk_ls` / `slim.debugfs_batch`) instead of
+  starting a separate Cygwin `debugfs` process for every directory. On the real Flex 5.2.0 rootfs
+  `capture_metadata` takes about 2 seconds instead of minutes, and a full Windows build plus the
+  flash gate completed in about 7 minutes on the test PC (before, it was still on "Building ..."
+  after 13 minutes). The walks return the same entries/owners/modes as before; a regression test
+  checks the per-level batching.
+- **Remote Editor over USB on Windows 11.** The USB network card now uses CDC NCM (`ncm.usb0`)
+  instead of CDC ECM, so Windows 11's built-in `UsbNcm` driver recognizes it as a network adapter
+  (CDC ECM has no Windows driver; Windows showed the old card as "CDC ECM" with error code 28).
+  Linux and macOS support NCM as well. The USB network guide has the PowerShell commands to give
+  the adapter `10.77.7.2` on Windows 11. Rebuild and install the firmware with the USB network
+  option to pick up the change.
+- **Windows USB network setup script at the end of the install.** A finished USB-network install on
+  Windows now saves `MX5 USB network.ps1` on the Desktop (or home folder), offers a **Show the
+  network script** button in the app, and starts it automatically through Windows' Administrator
+  prompt (UAC). Hidden, it waits for the `UsbNcm Host Device` adapter, sets `10.77.7.2/24`, and
+  reports the result; a cancelled prompt or a card not found yet leaves the install successful and
+  the saved script can be run again. `-Undo` removes the address.
 - **Redesigned desktop app interface.** The home screen and the installer session screens now use
   a refined dark studio look: HeadRush-inspired vector logo and local Source Sans 3 font, angular
   panels, hierarchical Upgrade/Revert cards, status chips, clearer progress/console panels and

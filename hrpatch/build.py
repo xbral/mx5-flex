@@ -394,22 +394,9 @@ def _hardlink_groups(img):
     """{inode: sorted([paths])} for every regular-file inode with >1 link in the image."""
     import collections
     ino_paths = collections.defaultdict(list)
-    def walk(p):
-        out = subprocess.run(["debugfs", "-R", f'ls -p "{p or "/"}"', img],
-                             capture_output=True, text=True, env=hostos.c_env()).stdout
-        for line in out.splitlines():
-            f = line.split("/")
-            if len(f) < 7 or not f[1].isdigit() or f[1] == "0" or not f[5]:
-                continue
-            ino, mode, name = int(f[1]), int(f[2], 8), f[5]
-            if name in (".", ".."):
-                continue
-            full = f"{p}/{name}"; t = mode & 0o170000
-            if t == 0o040000:
-                walk(full)
-            elif t == 0o100000:
-                ino_paths[ino].append(full)
-    walk("")
+    for full, ino, mode, _uid, _gid in slim.walk_ls(img):
+        if (mode & 0o170000) == 0o100000:
+            ino_paths[ino].append(full)
     return {i: sorted(ps) for i, ps in ino_paths.items() if len(ps) > 1}
 
 def _say(progress, msg):
@@ -502,27 +489,9 @@ def _assert_stage1_tree_matches(candidate_rootfs_img, ref_rootfs, flex_rootfs_im
                            "(a rebuild that collapsed hardlinks is refused).")
     official = backup._walk_ext4(flex_rootfs_img)
     off_groups = _hardlink_groups(flex_rootfs_img)
-    cand_path_ino = {}  # rebuild path->inode for the candidate
     def _ino_map(img):
-        import collections
-        m = {}
-        def walk(p):
-            out = subprocess.run(["debugfs", "-R", f'ls -p "{p or "/"}"', img],
-                                 capture_output=True, text=True, env=hostos.c_env()).stdout
-            for line in out.splitlines():
-                f = line.split("/")
-                if len(f) < 7 or not f[1].isdigit() or f[1] == "0" or not f[5]:
-                    continue
-                ino, mode, name = int(f[1]), int(f[2], 8), f[5]
-                if name in (".", ".."):
-                    continue
-                full = f"{p}/{name}"; t = mode & 0o170000
-                if t == 0o040000:
-                    walk(full)
-                elif t == 0o100000:
-                    m[full] = ino
-        walk("")
-        return m
+        return {full: ino for full, ino, mode, _uid, _gid in slim.walk_ls(img)
+                if (mode & 0o170000) == 0o100000}
     cand_path_ino = _ino_map(candidate_rootfs_img)
     for _ino, paths in off_groups.items():
         # only check groups whose members all survive unchanged in the candidate (same content)
