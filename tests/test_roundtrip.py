@@ -4545,8 +4545,50 @@ def test_debugfs_never_reads_a_script_from_stdin():
           "and no rdump outside the fast walk in the engine; scripts run from a file and errors still fail closed")
 
 
+def test_metadata_walks_batch_debugfs_by_level():
+    """capture_metadata and the hardlink walkers must start debugfs once per directory LEVEL, not
+    once per directory. On Windows every debugfs start is a slow Cygwin process, and the old
+    per-directory walk made a build take tens of minutes before any firmware appeared."""
+    for t in ("mke2fs", "debugfs", "e2fsck"):
+        if not shutil.which(t):
+            print(f"SKIP metadata_walks_batch_debugfs_by_level: {t} not found"); return
+    from hrpatch import slim as SL, build as B
+    work = tempfile.mkdtemp(prefix="hrbatch test ")
+    saved = SL.debugfs_script
+    calls = []
+    try:
+        img = os.path.join(work, "b.img"); _mk_small_ext4(img, blocks="2048")
+        src = os.path.join(work, "x.bin"); open(src, "wb").write(b"x")
+        lines = ["mkdir /a", "mkdir /a/one", "mkdir /a/two", "mkdir /b", "mkdir /b/one",
+                 "mkdir /b/two", "mkdir /c", "mkdir /c/one", "mkdir /c/two", "mkdir /d",
+                 "mkdir /d/one", "mkdir /d/two"]
+        for d in ("a", "b", "c", "d"):
+            lines.append(f'write {_dq(src)} "/{d}/one/x"')
+            lines.append(f'write {_dq(src)} "/{d}/two/y"')
+        _dbgw(img, "\n".join(lines) + "\nquit\n")
+        def counted(im, script, **kw):
+            calls.append(script)
+            return saved(im, script, **kw)
+        SL.debugfs_script = counted
+        meta = SL.capture_metadata(img)
+        meta_calls = len(calls); calls.clear()
+        SL.debugfs_script = saved
+        groups = B._hardlink_groups(img)
+        hard_calls = len(calls)
+        # 4 levels: root, a..d, one/two, empty below (walk_ls does not need an empty level, so <=4)
+        assert meta_calls <= 4 and hard_calls <= 4, (meta_calls, hard_calls)
+        assert meta_calls < 8 and hard_calls < 8, "not one debugfs start per directory"
+        assert "/d/one/x" in meta and "/c/two/y" in meta and groups == {}
+    finally:
+        SL.debugfs_script = saved
+        shutil.rmtree(work, ignore_errors=True)
+    print("OK metadata_walks_batch_debugfs_by_level: capture_metadata and hardlink groups use one "
+          "debugfs start per tree level, not per directory")
+
+
 # Windows: no /dev/stdin, and the image's tree never goes onto the computer's disk
-TESTS += [test_image_walks_agree_without_a_host_tree, test_debugfs_never_reads_a_script_from_stdin]
+TESTS += [test_image_walks_agree_without_a_host_tree, test_debugfs_never_reads_a_script_from_stdin,
+          test_metadata_walks_batch_debugfs_by_level]
 
 
 # ---------------------------------------------------------------------------- paths inside the image

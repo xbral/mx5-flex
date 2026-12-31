@@ -66,7 +66,7 @@ class Pedal:
         os.chmod(self.path, 0o755)
         # the kernel makes these two files; here they have to be there already
         self.ours = os.path.join(self.cfg, "az01net")
-        os.makedirs(os.path.join(self.ours, "functions", "ecm.usb0"))
+        os.makedirs(os.path.join(self.ours, "functions", "ncm.usb0"))
         self.write(os.path.join(self.ours, "UDC"), "\n")
         self.ifname("usb0")
         self.env = dict(os.environ, PATH=bindir + os.pathsep + os.environ["PATH"], AZ01_GADGETS=self.cfg,
@@ -79,7 +79,7 @@ class Pedal:
             f.write(text)
 
     def ifname(self, name):
-        self.write(os.path.join(self.ours, "functions", "ecm.usb0", "ifname"), name + "\n")
+        self.write(os.path.join(self.ours, "functions", "ncm.usb0", "ifname"), name + "\n")
 
     def gadget(self, name, holds):
         os.makedirs(os.path.join(self.cfg, name), exist_ok=True)
@@ -125,8 +125,8 @@ def test_network_comes_up_on_a_free_port(new):
     p.ticks(1)
     ok(p.holder() == UDC, "the gadget holds the port")
     get = lambda *f: open(os.path.join(p.ours, *f)).read().strip()
-    ok(get("functions", "ecm.usb0", "dev_addr") == "02:4d:58:35:00:01" and get("functions", "ecm.usb0", "host_addr") == "02:4d:58:35:00:02", "fixed MACs")
-    ok(os.path.islink(os.path.join(p.ours, "configs", "c.1", "ecm.usb0")), "the function is in the configuration")
+    ok(get("functions", "ncm.usb0", "dev_addr") == "02:4d:58:35:00:01" and get("functions", "ncm.usb0", "host_addr") == "02:4d:58:35:00:02", "fixed MACs")
+    ok(os.path.islink(os.path.join(p.ours, "configs", "c.1", "ncm.usb0")), "the NCM function is in the configuration")
     said = p.said()
     ok([l for l in said.splitlines() if l.startswith("ip ")] == ["ip addr flush dev usb0", "ip addr add 10.77.7.1/24 dev usb0", "ip link set usb0 up"], said)
     ok(f"USB network up: {S1.USB_NET_URL} (usb0)" in said, f"the address in stage1.py is the script's: {said}")
@@ -150,7 +150,7 @@ def test_way_to_the_internet(new):
     p = new(); p.ticks(1, **env)
     done = lambda: [l for l in p.said().splitlines() if not l.startswith("logger ")]
     want = ["ip addr flush dev usb0", "ip addr add 10.77.7.1/24 dev usb0", "ip link set usb0 up",
-            "ip route replace default via 10.77.7.2 dev usb0", "resolvectl dns usb0 10.77.7.2"]
+            "ip route replace default via 10.77.7.2 dev usb0", "resolvectl dns usb0 1.1.1.1 8.8.8.8"]
     ok(done() == want and "internet: through 10.77.7.2" in p.said() and "Failed" not in p.said(), p.said())
     p.ticks(3, **env); ok(done() == want, "once up, nothing more is done")
     p.script("app-begin", **env); p.ticks(6, **env)
@@ -485,7 +485,160 @@ def test_docs_say_what_the_script_does():
         ok(v.lower() in doc.lower(), f"docs/USB-NETWORK.md does not mention {name} = {v}")
     ok(S1.USB_NET_URL in doc and "--usb-net" in doc and "--usb-internet" in doc, "the address and the options")
     ok(f"ipv4.addresses {S1.USB_NET_COMPUTER}/24" in doc, "the computer's address is the one the MX5 goes out through")
+    ok("USB_NET_FUNC=ncm.usb0" in sh and "ecm.usb0" not in sh, "the card is CDC NCM, which Windows 11 supports")
+    ok("Windows 11" in doc and "UsbNcm" in doc and "10.77.7.2" in doc, "the guide has the Windows 11 setup")
+    ok("1.1.1.1" in doc and "8.8.8.8" in doc and "New-NetNat" in doc, "the guide documents public DNS and Windows NAT")
+    ok("Internet Connection Sharing" in doc and "ScopeAddress" in doc and "Invalid class" in doc,
+       "the guide documents the ICS fallback when NetNat is missing")
+    from hrpatch import usb_net_host as U
+    ok(U.WINDOWS_SCRIPT_NAME in doc and "-Undo" in doc, "the guide documents the generated Windows script")
     print("ok   the documentation has the script's own addresses and file name")
+
+
+def test_windows_setup_script_is_saved_and_started_at_the_end_of_a_usb_network_install():
+    """On Windows a finished USB-network install saves MX5 USB network.ps1, tells the app about
+    it, and starts it once through the Administrator prompt (hidden, result file); a cancelled
+    prompt or a card not seen yet is reported without failing the install. Other computers and a
+    standard install save and start nothing."""
+    import io, json
+    from hrpatch import hostos, usb_net_host as U
+    names = ("_confirm_headrush_updater_ran", "_ensure_tools", "_get_both_installers",
+             "_check_free_space", "_build_or_reuse", "_wait_for_mx5", "_load_unlock", "_flash_with_timer")
+    saved = {n: getattr(A, n) for n in names}
+    saved_win, saved_in, saved_out = hostos.IS_WINDOWS, sys.stdin, sys.stdout
+    work = tempfile.mkdtemp(prefix="hrtest-usbnet-win-")
+    runs = []
+    behavior = {"started": True, "code": 0, "result": "ok"}
+
+    def fake_elevated(argv, timeout_ms=180000):
+        runs.append((list(argv), timeout_ms))
+        if behavior["result"] is not None:
+            with open(argv[argv.index("-ResultFile") + 1], "w", encoding="ascii") as f:
+                f.write(behavior["result"])
+        return behavior["started"], behavior["code"]
+
+    saved_run = U._run_elevated
+    try:
+        U._run_elevated = fake_elevated
+        A._confirm_headrush_updater_ran = lambda ui: True
+        A._ensure_tools = lambda ui: None
+        A._get_both_installers = lambda ui: ("flex", "mx5")
+        A._check_free_space = lambda *a, **k: None
+        A._build_or_reuse = lambda *a, **k: ("live.img.rootfs.img", "0" * 64, 1)
+        A._wait_for_mx5 = lambda ui: None
+        A._load_unlock = lambda ui, mx5: None
+        A._flash_with_timer = lambda *a, **k: None
+
+        def run(win, flags, outdir, answers):
+            hostos.IS_WINDOWS = win
+            os.makedirs(outdir, exist_ok=True)
+            out = io.StringIO()
+            sys.stdin = io.StringIO("".join(json.dumps({"id": i + 1, "answer": a}) + "\n" for i, a in enumerate(answers)))
+            sys.stdout = out
+            try:
+                rc = A.install(["--json", "--build-dir", work, "--network-dir", outdir] + flags)
+            finally:
+                sys.stdout = saved_out
+            ev = [json.loads(l) for l in out.getvalue().splitlines() if l.strip()]
+            return rc, ev
+
+        net = os.path.join(work, "net-win")
+        rc, ev = run(True, ["--usb-net"], net, ["yes", "skip", "FLASH"])
+        text = "\n".join(e.get("text", "") for e in ev)
+        path = os.path.join(net, U.WINDOWS_SCRIPT_NAME)
+        ok(rc == 0 and os.path.isfile(path), f"Windows USB-network install saves the script: {text[-800:]}")
+        body = open(path, encoding="utf-8").read()
+        ok(body == U.windows_script(True) and body.isascii(), "the saved script is the shipped PowerShell script")
+        ok("$ShareDefault = $false" in body, "a USB network (no internet) install does not turn on sharing")
+        ok(U.WINDOWS_SCRIPT_NAME == "MX5 USB network.ps1", "the script name")
+        for want in ("New-NetIPAddress", "Set-NetIPInterface", "UsbNcm", "10.77.7.2", "10.77.7.1",
+                     "-Undo", "RunAs", "HeadRush Remote", "-ResultFile", "Set-Result", "'ok'", "'no-card'",
+                     "New-NetNat", "10.77.7.0/24"):
+            ok(want in body, f"the script has {want}")
+        ok("Windows network setup script saved." in text and U.WINDOWS_SCRIPT_NAME in text, "the screen says a script was saved")
+        ok("Windows will now ask for Administrator permission" in text and "Done." in text and "10.77.7.2" in text
+           and "http://10.77.7.1" in text, "the screen reports the Administrator run and the result")
+        ok("HeadRush Cloud and TONE3000 need the USB network + internet install option." in text
+           and "--usb-internet" not in text, "a local-only install points to the internet option in app wording")
+        ok("./mx5-flex" not in text and "run: " not in text, "app wording")
+        fe = [e for e in ev if e["event"] == "file"]
+        ok(fe == [{"v": 1, "event": "file", "path": path, "what": "network"}], f"the app can show the script: {fe}")
+        ok(len(runs) == 1 and runs[0][0][0] == "powershell.exe" and runs[0][0][1:3] == ["-NoProfile", "-NonInteractive"]
+           and "-NoPause" in runs[0][0] and "-ResultFile" in runs[0][0] and "-WaitSeconds" in runs[0][0]
+           and path in runs[0][0] and runs[0][1] == (90 + 45) * 1000, f"one hidden elevated run: {runs}")
+        js = open(os.path.join(ROOT, "desktop", "ui", "app.js"), encoding="utf-8").read()
+        ok('"Show the network script"' in js and '"Show the report file"' in js, "the app has a button for the script")
+
+        # USB network + internet: the saved script also turns on forwarding + Windows NAT, and its
+        # result reports that HeadRush Cloud and TONE3000 are ready
+        runs.clear(); behavior.update(started=True, code=0, result="ok-internet")
+        inet_dir = os.path.join(work, "net-internet")
+        rc, ev = run(True, ["--usb-internet"], inet_dir, ["yes", "skip", "FLASH"])
+        inet_path = os.path.join(inet_dir, U.WINDOWS_SCRIPT_NAME)
+        inet_body = open(inet_path, encoding="utf-8").read()
+        inet_text = "\n".join(e.get("text", "") for e in ev)
+        ok(rc == 0 and inet_body == U.windows_script(S1.USB_INTERNET)
+           and "$ShareDefault = $true" in inet_body and inet_body != U.windows_script(True),
+           "the internet firmware gets the sharing script")
+        for want in ("Enable-UsbInternet", "New-NetNat", "MSFT_NetNat", "Enable-UsbInternetIcs",
+                     "HNetCfg.HNetShare", "ScopeAddress", "Restore-IcsScope",
+                     "-Forwarding Enabled", "10.77.7.0/24", "Get-InternetAdapter", "ok-internet", "share-error"):
+            ok(want in inet_body, f"the sharing script has {want}")
+        ok(len(runs) == 1 and "Internet sharing script saved." not in inet_text
+           and "shares this computer's internet with it" in inet_text
+           and "HeadRush Cloud and TONE3000 should work now." in inet_text
+           and "run: " not in inet_text, f"the internet install reports sharing: {inet_text[-500:]}")
+
+        # sharing could not be turned on (e.g. Windows NAT unavailable): IP is set, told clearly
+        runs.clear(); behavior.update(started=True, code=1, result="share-error")
+        se_dir = os.path.join(work, "net-share-error")
+        rc, ev = run(True, ["--usb-internet"], se_dir, ["yes", "skip", "FLASH"])
+        se_text = "\n".join(e.get("text", "") for e in ev)
+        ok(rc == 0 and "internet sharing could not be turned on" in se_text
+           and "Start the saved script as Administrator" in se_text and "should work now" not in se_text,
+           f"a sharing error is explained: {se_text[-500:]}")
+
+        # the Administrator prompt is cancelled: install still succeeds, the script is there to rerun
+        runs.clear(); behavior.update(started=False, code=None, result=None)
+        net2 = os.path.join(work, "net-cancel")
+        rc, ev = run(True, ["--usb-net"], net2, ["yes", "skip", "FLASH"])
+        text = "\n".join(e.get("text", "") for e in ev)
+        ok(rc == 0 and os.path.isfile(os.path.join(net2, U.WINDOWS_SCRIPT_NAME)) and len(runs) == 1,
+           "cancelled prompt: install finished and the script is saved")
+        ok("Administrator permission was not given" in text and "not set" in text and "Done." not in text,
+           f"cancelled prompt is reported: {text[-600:]}")
+        ok({e["what"]: e["path"] for e in ev if e["event"] == "file"} ==
+           {"network": os.path.join(net2, U.WINDOWS_SCRIPT_NAME)}, "and the app can still show the script")
+
+        # the card was not there within the wait: told clearly, and the saved script can be rerun
+        runs.clear(); behavior.update(started=True, code=1, result="no-card")
+        net3 = os.path.join(work, "net-nocard")
+        rc, ev = run(True, ["--usb-net"], net3, ["yes", "skip", "FLASH"])
+        text = "\n".join(e.get("text", "") for e in ev)
+        ok(rc == 0 and "was not found yet" in text and "USB Audio" in text and "run the saved script" in text
+           and "Done." not in text, f"no card yet is reported: {text[-600:]}")
+
+        # Linux/macOS: nothing saved and no elevated run
+        runs.clear(); behavior.update(started=True, code=0, result="ok")
+        nix = os.path.join(work, "net-linux")
+        rc, ev = run(False, ["--usb-net"], nix, ["yes", "skip", "FLASH"])
+        ok(rc == 0 and os.listdir(nix) == [] and not runs and not [e for e in ev if e["event"] == "file"],
+           "on Linux and macOS nothing is saved or started")
+
+        # a standard install on Windows: no network script, no prompt
+        runs.clear()
+        std = os.path.join(work, "net-std")
+        rc, ev = run(True, [], std, ["Standard install", "yes", "skip", "FLASH"])
+        ok(rc == 0 and os.listdir(std) == [] and not runs and not [e for e in ev if e["event"] == "file"],
+           "a standard install saves and starts no network script")
+        print("ok   Windows saves and starts the PowerShell setup script at the end of a USB-network install")
+    finally:
+        U._run_elevated = saved_run
+        for n, f in saved.items():
+            setattr(A, n, f)
+        hostos.IS_WINDOWS = saved_win
+        sys.stdin, sys.stdout = saved_in, saved_out
+        shutil.rmtree(work, ignore_errors=True)
 
 
 TESTS = [v for k, v in list(globals().items()) if k.startswith("test_") and callable(v)]

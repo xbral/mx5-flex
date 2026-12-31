@@ -23,7 +23,7 @@ constant/tests, not used by the build.
 Tools: debugfs, e2fsck, resize2fs (brew install e2fsprogs). Mac-native, non-root.
 """
 from __future__ import annotations
-import os, glob, subprocess, shutil, stat, tempfile
+import os, glob, re, subprocess, shutil, stat, tempfile
 from . import hostos
 
 # ---- trim manifest: paths removed so the OS fits. Drums handled separately so
@@ -135,46 +135,84 @@ def _dbg(img, cmd):
     p = subprocess.run(["debugfs","-R",cmd,img], capture_output=True, text=True, env=hostos.c_env())
     return p.stdout
 
+def debugfs_batch(img: str, verb: str, args):
+    """Run `<verb> "<arg>"` for every arg in ONE debugfs process and split the output back out
+    per arg. debugfs echoes each command to stdout as `debugfs: <verb> "<arg>"`, which is the
+    only reliable per-command marker (its `echo` builtin prints nothing to stdout), so we key on
+    that prompt line. Returns {arg: [output lines]}. One debugfs start on Windows is a slow
+    Cygwin process, so batching a whole directory level keeps builds fast there."""
+    if not args:
+        return {}
+    script = "".join(f'{verb} "{a}"\n' for a in args) + "quit\n"
+    out = debugfs_script(img, script).stdout
+    pat = re.compile(r'^debugfs:\s*' + re.escape(verb) + r'\s+"(.*)"\s*$')
+    res, cur, buf = {}, None, []
+    for line in out.splitlines():
+        m = pat.match(line)
+        if m:
+            if cur is not None:
+                res[cur] = buf
+            cur = m.group(1); buf = []
+        elif cur is not None:
+            # drop a trailing `debugfs: quit` prompt or any other command echo
+            if line.strip().startswith("debugfs:"):
+                res[cur] = buf; cur = None; continue
+            buf.append(line)
+    if cur is not None:
+        res[cur] = buf
+    return res
+
+def walk_ls(img: str):
+    """Yield (full_path, inode, mode, uid, gid) for every entry in the ext4 image, breadth-first.
+    Each directory level is ONE debugfs process (batched `ls -p`), never one per directory: the
+    walk is the same on every host, and fast on Windows where every debugfs start is costly."""
+    level = [""]
+    while level:
+        by_dir = debugfs_batch(img, "ls -p", [p or "/" for p in level])
+        nxt = []
+        for path in level:
+            out = "\n".join(by_dir.get(path or "/", []))
+            for line in out.splitlines():
+                f = line.split("/")
+                # `ls -p` format: /inode/mode/uid/gid/name/size/  (trailing empty field)
+                # Skip the version banner, `.`/`..`, and EMPTY/deleted slots which debugfs
+                # prints as /0/000000/0/0//0/ (inode 0, empty name).
+                if len(f) < 7 or not f[1].isdigit() or f[1] == "0" or not f[5]:
+                    continue
+                name = f[5]
+                if name in ("", ".", ".."):
+                    continue
+                m = int(f[2], 8)
+                full = f"{path}/{name}"
+                yield full, int(f[1]), m, int(f[3]), int(f[4])
+                if (m & 0o170000) == 0o040000:
+                    nxt.append(full)
+        level = nxt
+
 def capture_metadata(src_img: str) -> dict:
     """Walk the source ext4 and record {path: (uid, gid, full_mode)} for every
     inode. `full_mode` keeps the file-TYPE bits (S_IFREG/S_IFDIR/…) because
     debugfs `sif mode` sets the whole i_mode: writing only the low 12 bits would
     turn the inode into "bad type" (and corrupting a directory that way makes
     every path beneath it unresolvable). Also asserts there are no device/special
-    nodes (we don't support them)."""
+    nodes (we don't support them). Uses walk_ls: one debugfs process per tree level."""
     meta, specials, lower = {}, [], {}
-    def walk(path):
-        out = _dbg(src_img, f'ls -p "{path or "/"}"')
-        for line in out.splitlines():
-            f = line.split("/")
-            # `ls -p` format: /inode/mode/uid/gid/name/size/  (trailing empty field)
-            # Skip the version banner, `.`/`..`, and EMPTY/deleted slots which debugfs
-            # prints as /0/000000/0/0//0/ (inode 0, empty name).
-            if len(f) < 7 or not f[1].isdigit() or f[1] == "0" or not f[5]:
-                continue
-            mode, uid, gid, name = f[2], f[3], f[4], f[5]
-            if name in (".", ".."):
-                continue
-            full = f"{path}/{name}"
-            # case-collision guard: on a case-insensitive build host (macOS APFS by
-            # default) two names differing only in case would clobber each other on
-            # rdump with no error. Fail loudly instead of shipping a corrupt tree.
-            lk = full.lower()
-            if lk in lower and lower[lk] != full:
-                raise RuntimeError(f"case-colliding paths unsupported on a "
-                                   f"case-insensitive host: {lower[lk]!r} vs {full!r}")
-            lower[lk] = full
-            m = int(mode, 8)
-            typ = m & 0o170000
-            meta[full] = (int(uid), int(gid), m)      # keep type + perms
-            if typ in (0o020000, 0o060000, 0o010000):             # chr/blk/fifo
-                specials.append(full)
-            elif typ == 0o040000:                                 # directory
-                walk(full)
-            # symlinks (0o120000) and sockets (0o140000) are leaves — recorded,
-            # not recursed. Symlinks are expected (1052 of them); sockets, if any,
-            # are harmless metadata and carry no type we need to alter.
-    walk("")
+    for full, _ino, m, uid, gid in walk_ls(src_img):
+        # case-collision guard: on a case-insensitive build host (macOS APFS by
+        # default) two names differing only in case would clobber each other on
+        # rdump with no error. Fail loudly instead of shipping a corrupt tree.
+        lk = full.lower()
+        if lk in lower and lower[lk] != full:
+            raise RuntimeError(f"case-colliding paths unsupported on a "
+                               f"case-insensitive host: {lower[lk]!r} vs {full!r}")
+        lower[lk] = full
+        typ = m & 0o170000
+        meta[full] = (uid, gid, m)      # keep type + perms
+        if typ in (0o020000, 0o060000, 0o010000):             # chr/blk/fifo
+            specials.append(full)
+        # symlinks (0o120000) and sockets (0o140000) are leaves — recorded,
+        # not recursed. Symlinks are expected (1052 of them); sockets, if any,
+        # are harmless metadata and carry no type we need to alter.
     if specials:
         raise RuntimeError(f"source image has {len(specials)} device/special nodes "
                            f"(unsupported by this builder): {specials[:5]}")

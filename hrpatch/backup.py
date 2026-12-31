@@ -165,30 +165,9 @@ def _parse_ls_p(out):
         yield int(f[1]), int(f[2], 8), int(f[3]), int(f[4]), name
 
 def _debugfs_batch(img, verb, args):
-    """Run `<verb> "<arg>"` for every arg in ONE debugfs process and split the output back out
-    per arg. debugfs echoes each command to stdout as `debugfs: <verb> "<arg>"`, which is the only
-    reliable per-command marker (its `echo` builtin prints nothing to stdout), so we key on that
-    prompt line. Returns {arg: [output lines for that arg]}."""
-    if not args:
-        return {}
-    script = "".join(f'{verb} "{a}"\n' for a in args) + "quit\n"
-    out = slim.debugfs_script(img, script).stdout
-    pat = re.compile(r'^debugfs:\s*' + re.escape(verb) + r'\s+"(.*)"\s*$')
-    res, cur, buf = {}, None, []
-    for line in out.splitlines():
-        m = pat.match(line)
-        if m:
-            if cur is not None:
-                res[cur] = buf
-            cur = m.group(1); buf = []
-        elif cur is not None:
-            # drop a trailing `debugfs: quit` prompt or any other command echo
-            if line.strip().startswith("debugfs:"):
-                res[cur] = buf; cur = None; continue
-            buf.append(line)
-    if cur is not None:
-        res[cur] = buf
-    return res
+    """Batched debugfs helper; the implementation lives in slim.debugfs_batch (shared with the
+    batched directory walks used by build/slim, so Windows starts far fewer debugfs processes)."""
+    return slim.debugfs_batch(img, verb, args)
 
 def _batch_ls(img, dirs):
     """`ls -p` every directory in ONE debugfs process. Returns {dir: [(ino,mode,uid,gid,name)...]}."""
