@@ -4723,6 +4723,7 @@ _HOST_PATH_CALLS = {
     "stage0.py": ["os.path.dirname(__file__)"],
     "stage1.py": ["os.path.dirname(__file__)", "os.path.basename(src)"],       # the logo PNG on this computer
     "tmpdirs.py": ["os.path.dirname(path)"],
+    "usb_net_host.py": ["os.path.dirname(path)"],                              # where the saved script goes
     "wizard.py": ["os.path.dirname(os.path.abspath(mx5))"],
 }
 
